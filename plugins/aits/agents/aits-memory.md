@@ -161,6 +161,7 @@ Decision record shape:
   "action_plan_summary": ["Top 5 actions"],
   "uncovered_dimensions": [],
   "next_review_date": "2026-07-17",
+  "follow_up": { "owner": "...", "review_date": "2026-07-17", "tripwires": [{ "signal": "...", "threshold": "...", "action": "..." }] },
   "retrospective": {
     "status": "untested",
     "last_updated": null,

@@ -111,6 +111,8 @@ Return **only** this JSON object as your final message, with no text before or a
       {
         "description": "<what is missing>",
         "impact_if_unfilled": "high|medium|low",
+        "would_change_decision": true,
+        "decision_impact": "<which answer would change the choice, or why none would>",
         "how_to_fill": "<how to get it>"
       }
     ],
@@ -127,7 +129,7 @@ Return **only** this JSON object as your final message, with no text before or a
       "id": "p1",
       "statement": "<event that can be checked later>",
       "probability": 0.3,
-      "resolve_by": "<ISO date>",
+      "resolve_by": "<YYYY-MM-DD>",
       "source_ref": "<risk, premortem or scenario id>"
     }
   ]
@@ -138,6 +140,7 @@ Conforms to `/schemas/predictive-strategic.schema.json`. Main_output:
 
 ```json
 {
+  "scenarios_mutually_exclusive": true,
   "scenarios": [
     {
       "id": "sc1",
@@ -205,9 +208,11 @@ Conforms to `/schemas/predictive-strategic.schema.json`. Main_output:
 }
 ```
 
+The engine recomputes `expected_value_weighted_by_probability` when every scenario carries a `net_value_under_scenario` for the option.
+
 ## Predictions for Calibration (3.0)
 
-For every scenario, add an entry to the envelope `predictions` array with the scenario statement, its point probability, `resolve_by` set to the end of its time horizon and `source_ref` set to the scenario id. Scenario probabilities across a run must be coherent: if they are mutually exclusive, they should sum to at most 1.
+For every scenario, add an entry to the envelope `predictions` array with the scenario statement, its point probability, `resolve_by` set to the date (YYYY-MM-DD) on which its time horizon ends and `source_ref` set to the scenario id. Scenarios are alternatives by default and their probabilities must sum to at most 1: the engine refuses the output otherwise. What is missing to 1 is the share of futures you did not model. If several can occur together, set `scenarios_mutually_exclusive` to false.
 
 Write probabilities you would be willing to be scored on. Overconfident or uniformly cautious estimates both lower your calibration score.
 

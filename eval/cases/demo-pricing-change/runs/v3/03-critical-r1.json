@@ -44,7 +44,8 @@
       "id": "churn-spike",
       "statement": "SMB monthly churn exceeds 3% within 90 days",
       "probability": 0.4,
-      "source_ref": "rk1"
+      "source_ref": "rk1",
+      "resolve_by": "2026-06-30"
     }
   ]
 }

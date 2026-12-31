@@ -111,6 +111,8 @@ Return **only** this JSON object as your final message, with no text before or a
       {
         "description": "<what is missing>",
         "impact_if_unfilled": "high|medium|low",
+        "would_change_decision": true,
+        "decision_impact": "<which answer would change the choice, or why none would>",
         "how_to_fill": "<how to get it>"
       }
     ],
@@ -127,7 +129,7 @@ Return **only** this JSON object as your final message, with no text before or a
       "id": "p1",
       "statement": "<event that can be checked later>",
       "probability": 0.3,
-      "resolve_by": "<ISO date>",
+      "resolve_by": "<YYYY-MM-DD>",
       "source_ref": "<risk, premortem or scenario id>"
     }
   ]
@@ -138,6 +140,7 @@ Conforms to `/schemas/foresight.schema.json`. Main_output:
 
 ```json
 {
+  "scenarios_mutually_exclusive": true,
   "options_inventory": [
     { "option_id": "o1", "name": "...", "source_agent": "creative-generative|analytical|user" }
   ],
@@ -214,9 +217,11 @@ Conforms to `/schemas/foresight.schema.json`. Main_output:
 }
 ```
 
+Include `status-quo` among the options whenever the framing lists it. The engine recomputes `expected_value_probability_weighted` when every cell of an option has a numeric `value`.
+
 ## Predictions for Calibration (3.0)
 
-For each early-warning signal, add an entry to the envelope `predictions` array: the probability that the signal crosses its threshold within the review window, with `source_ref` set to the signal and the scenario it indicates. Robustness rankings are not predictions; do not convert them into probabilities.
+For each early-warning signal, add an entry to the envelope `predictions` array: the probability that the signal crosses its threshold within the review window, with `resolve_by` set to the date (YYYY-MM-DD) the window closes and `source_ref` set to the signal and the scenario it indicates. Robustness rankings are not predictions; do not convert them into probabilities.
 
 Write probabilities you would be willing to be scored on. Overconfident or uniformly cautious estimates both lower your calibration score.
 

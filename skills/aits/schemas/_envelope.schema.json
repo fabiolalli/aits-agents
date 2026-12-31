@@ -164,7 +164,31 @@
               },
               "how_to_fill": {
                 "type": "string"
+              },
+              "would_change_decision": {
+                "type": "boolean",
+                "description": "False when no plausible answer would change the choice: the gap is recorded and opens no gate"
+              },
+              "decision_impact": {
+                "type": "string",
+                "minLength": 10,
+                "description": "Which answer would change the choice, or why none would"
               }
+            },
+            "if": {
+              "required": [
+                "would_change_decision"
+              ],
+              "properties": {
+                "would_change_decision": {
+                  "const": false
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "decision_impact"
+              ]
             }
           }
         },
@@ -258,7 +282,8 @@
         "required": [
           "id",
           "statement",
-          "probability"
+          "probability",
+          "resolve_by"
         ],
         "properties": {
           "id": {
@@ -273,7 +298,9 @@
             "maximum": 1
           },
           "resolve_by": {
-            "type": "string"
+            "type": "string",
+            "format": "date",
+            "description": "Day on which it can be checked whether it happened"
           },
           "source_ref": {
             "type": "string",

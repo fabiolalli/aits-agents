@@ -25,12 +25,12 @@ export function envelope(agent: string, main_output: Record<string, unknown>, op
   };
 }
 
-export const analytical = (opts: { highGap?: boolean; level?: Level; provenance?: Prov } = {}) =>
+export const analytical = (opts: { highGap?: boolean; gap?: Record<string, unknown>; level?: Level; provenance?: Prov } = {}) =>
   envelope(
     'analytical',
     {
       facts: [{ id: 'f1', statement: 'Market grows 12% a year', source_confidence: 'high', source: 'https://example.org' }],
-      gaps: [{ id: 'g1', description: 'Churn of the target segment', impact_if_unfilled: opts.highGap ? 'high' : 'medium' }],
+      gaps: [{ id: 'g1', description: 'Churn of the target segment', impact_if_unfilled: opts.highGap ? 'high' : 'medium', ...(opts.gap ?? {}) }],
       assumptions: [{ id: 'a1', statement: 'Pricing stays stable', testable: true }],
     },
     opts,
@@ -93,7 +93,7 @@ export const predictive = (opts: { provenance?: Prov; probs?: [number, number, n
   );
 };
 
-export const synthesis = (opts: { level?: Level; type?: string } = {}) =>
+export const synthesis = (opts: { level?: Level; type?: string; main?: Record<string, unknown> } = {}) =>
   envelope(
     'meta-orchestrator',
     {
@@ -103,6 +103,8 @@ export const synthesis = (opts: { level?: Level; type?: string } = {}) =>
       decision_log: [{ step: 1, agent: 'analytical', key_output_summary: 'facts' }],
       confidence_level: { overall: opts.level ?? 'high' },
       hitl_summary: { mode_used: 'supervised' },
+      follow_up: { owner: 'Product', review_date: '2099-06-30', tripwires: [{ signal: 'Churn', threshold: 'above 5%', action: 'Stop the rollout' }] },
+      ...(opts.main ?? {}),
     },
     opts,
   );

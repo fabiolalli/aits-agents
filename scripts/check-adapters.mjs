@@ -1,4 +1,4 @@
-// Fails when plugins/aits or skills/aits differ from what the spec generates: adapters are never edited by hand.
+// Fails when plugins/aits, skills/aits or directory/ differ from what the spec generates: adapters are never edited by hand.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,7 +8,7 @@ const out = fs.mkdtempSync(path.join(os.tmpdir(), 'aits-adapters-'));
 execFileSync('node', ['dist/aits.mjs', 'build', '--target', 'all', '--out', out], { stdio: 'ignore' });
 const list = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { recursive: true }).filter((f) => fs.statSync(path.join(d, f)).isFile()).sort() : []);
 const diffs = [];
-for (const rel of ['plugins/aits', 'skills/aits']) {
+for (const rel of ['plugins/aits', 'skills/aits', 'directory/aits-decisions']) {
   const a = path.join(out, rel), b = rel;
   const files = new Set([...list(a), ...list(b)]);
   for (const f of files) {

@@ -233,6 +233,17 @@ export class MemoryStore {
       });
   }
 
+  /** Unresolved predictions whose date has passed: the outcomes calibration is waiting for. */
+  due(today = new Date().toISOString().slice(0, 10)): { decision_id: string; prediction_id: string; problem: string; statement: string; probability: number; resolve_by: string }[] {
+    return this.list()
+      .flatMap((r) =>
+        (r.predictions ?? [])
+          .filter((p) => p.outcome !== 0 && p.outcome !== 1 && /^\d{4}-\d{2}-\d{2}/.test(p.resolve_by ?? '') && p.resolve_by!.slice(0, 10) <= today)
+          .map((p) => ({ decision_id: r.id, prediction_id: p.id, problem: r.problem_statement, statement: p.statement, probability: p.probability, resolve_by: p.resolve_by! })),
+      )
+      .sort((a, b) => a.resolve_by.localeCompare(b.resolve_by));
+  }
+
   recordOutcome(decisionId: string, predictionId: string, outcome: 0 | 1, note?: string): MemoryPrediction {
     const r = this.get(decisionId);
     if (!r) throw new Error(`no decision ${decisionId} in memory`);

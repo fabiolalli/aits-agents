@@ -10,9 +10,11 @@ import { planGraph, requiredCoverage, type Plan } from './graph.ts';
 import { availableFamilies, loadConfig, type AitsConfig } from './config.ts';
 import { MemoryStore, embedderFor, type MemoryPrediction, type MemoryRecord } from './memory.ts';
 import { agentReliability, readCalibration } from './calibration.ts';
+import { applyCorrections, deriveFigures, type Correction } from './derive.ts';
+import { buildFraming, needsDepth, recommendedGraph, weightedTotals, type Framing, type FramingInput, type OptionScore } from './framing.ts';
 import { CONFIDENCE_ORDER, hashOf, minConfidence, slugify, type ConfidenceLevel } from './util.ts';
 
-export const ENGINE_VERSION = '3.0.2';
+export const ENGINE_VERSION = '3.1.0';
 
 export type Mode = 'supervised' | 'autonomous' | 'review';
 export type GateDecision = GateAck['decision'];
@@ -24,6 +26,8 @@ export interface StartOptions {
   mode?: Mode;
   tags?: string[];
   include?: string[];
+  /** Criteria, options, reversibility and stakes, fixed before any agent runs. */
+  framing?: FramingInput;
 }
 
 export interface SubmitResult {
@@ -33,6 +37,8 @@ export interface SubmitResult {
   seq?: number;
   errors: string[];
   rejected_by?: string[];
+  /** Figures the engine recomputed because the declared ones did not follow from their inputs. */
+  corrections?: Correction[];
   open_gates: GateState[];
   unmet_requirements: RequirementState[];
   next: string[];
@@ -48,11 +54,14 @@ export interface SynthesisResult {
   diversity?: DiversityState;
   memory_id?: string;
   log_head?: string;
+  /** Weighted totals of the options, from the criteria fixed at the start. */
+  option_totals?: { option_id: string; total: number }[];
 }
 
 export interface DiversityState {
   families: string[];
-  verified: boolean;
+  /** Every output names its model family. The engine records the claim and cannot verify it. */
+  declared: boolean;
   monoculture: boolean;
   families_available: string[];
   multi_run: Record<string, { runs: number; required: number }>;
@@ -81,6 +90,7 @@ interface StartData extends Required<Pick<StartOptions, 'problem' | 'mode' | 'ta
   run_id: string;
   graph: string;
   engine_version: string;
+  framing?: Framing;
 }
 
 /** Extracts a JSON object from raw agent output: a bare object, or the last fenced JSON block. */
@@ -141,17 +151,23 @@ export class Engine {
 
   async start(opts: StartOptions) {
     if (!opts.problem?.trim()) throw new Error('problem is required');
-    const graph = opts.graph ?? 'full';
+    const framing = opts.framing ? buildFraming(opts.framing) : undefined;
+    const graph = opts.graph ?? (framing ? recommendedGraph(framing) : 'full');
     const plan = planGraph(this.spec, graph, opts.include ?? []);
     const run_id = `${new Date().toISOString().slice(0, 10)}_${slugify(opts.problem, 36)}_${randomUUID().slice(0, 8)}`;
     const patterns = matchPatterns(this.spec, opts.problem).slice(0, 3);
     const learned = await this.memory.matchLearnedPatterns(opts.problem).catch(() => []);
     const recalled = await this.memory.recall(opts.problem, 3).catch(() => []);
-    const data: StartData = { run_id, problem: opts.problem, graph, mode: opts.mode ?? 'supervised', tags: opts.tags ?? [], include: opts.include ?? [], engine_version: ENGINE_VERSION };
+    const data: StartData = { run_id, problem: opts.problem, graph, mode: opts.mode ?? 'supervised', tags: opts.tags ?? [], include: opts.include ?? [], engine_version: ENGINE_VERSION, ...(framing ? { framing } : {}) };
     const run = new Run(this, run_id);
     run.log.append('run_started', { ...data, plan, patterns, learned_patterns: learned, recalled, families_available: availableFamilies(this.config) });
     fs.writeFileSync(path.join(this.runsDir(), 'active'), run_id);
-    return { run_id, plan, patterns, learned_patterns: learned, recalled, families_available: availableFamilies(this.config) };
+    const next: string[] = [];
+    if (!framing) next.push('No framing was given: criteria, options, reversibility and stakes are not fixed, and the engine caps the confidence.');
+    for (const g of run.gates().filter((x) => x.status === 'open')) next.push(`Stop and present gate ${g.id} (${g.title}) to the human. Close it only with their decision.`);
+    const due = this.memory.due();
+    if (due.length) next.push(`${due.length} prediction(s) from past decisions have reached their date: ask the human what happened and record it.`);
+    return { run_id, plan, patterns, learned_patterns: learned, recalled, families_available: availableFamilies(this.config), framing, open_gates: run.gates().filter((g) => g.status === 'open'), due_predictions: due.slice(0, 5), next };
   }
 
   open(runId?: string): Run {
@@ -216,8 +232,9 @@ export class Run {
       .all()
       .filter((e) => e.type === 'envelope')
       .map((e) => {
-        const d = e.data as { agent: string; status: RecordedEnvelope['status']; envelope: Record<string, unknown>; content_hash?: string; envelope_hash: string; source?: RecordedEnvelope['source'] };
-        const envelope = attached.has(e.seq) ? { ...d.envelope, provenance: attached.get(e.seq) } : d.envelope;
+        const d = e.data as { agent: string; status: RecordedEnvelope['status']; envelope: Record<string, unknown>; content_hash?: string; envelope_hash: string; source?: RecordedEnvelope['source']; corrections?: Correction[] };
+        const own = applyCorrections(d.envelope, d.corrections);
+        const envelope = attached.has(e.seq) ? { ...own, provenance: attached.get(e.seq) } : own;
         return { seq: e.seq, agent: d.agent, envelope, hash: d.content_hash ?? d.envelope_hash, status: d.status, source: d.source };
       });
   }
@@ -239,7 +256,8 @@ export class Run {
   }
 
   gates(): GateState[] {
-    return computeGates(this.spec, this.envelopes(), this.acks());
+    const start = this.start();
+    return computeGates(this.spec, this.envelopes(), this.acks(), start.graph === 'quick' && !!start.framing && needsDepth(start.framing));
   }
 
   requirements(): RequirementState[] {
@@ -307,14 +325,31 @@ export class Run {
       const entry = this.log.append('envelope', { agent, status: 'invalid', envelope, content_hash, envelope_hash, errors: v.errors, source });
       return this.result('invalid', entry.seq, agent, v.errors);
     }
+    const derived = deriveFigures(agent, envelope, this.spec.policies, this.scenarioProbabilities());
+    if (derived.errors.length) {
+      const entry = this.log.append('envelope', { agent, status: 'invalid', envelope, content_hash, envelope_hash, errors: derived.errors, source });
+      return this.result('invalid', entry.seq, agent, derived.errors);
+    }
     const rejecting = rejectingRules(this.spec, agent, envelope);
     if (rejecting.length) {
       const errors = rejecting.map((r) => `${r.id}: ${r.title}`);
       const entry = this.log.append('envelope', { agent, status: 'rejected', envelope, content_hash, envelope_hash, errors, rejected_by: rejecting.map((r) => r.id), source });
       return { ...this.result('rejected', entry.seq, agent, errors), rejected_by: rejecting.map((r) => r.id) };
     }
-    const entry = this.log.append('envelope', { agent, status: 'accepted', envelope, content_hash, envelope_hash, source });
-    return this.result('accepted', entry.seq, agent, []);
+    const entry = this.log.append('envelope', { agent, status: 'accepted', envelope, content_hash, envelope_hash, source, ...(derived.corrections.length ? { corrections: derived.corrections } : {}) });
+    const res = this.result('accepted', entry.seq, agent, []);
+    if (derived.corrections.length) {
+      res.corrections = derived.corrections;
+      res.next.unshift(`The engine recomputed ${derived.corrections.length} figure(s) of ${agent}: ${derived.corrections.map((c) => `${c.path.replace('main_output.', '')} ${JSON.stringify(c.declared)} is ${JSON.stringify(c.computed)}`).join('; ')}. Use the computed values.`);
+    }
+    return res;
+  }
+
+  /** Point probabilities of the latest accepted scenarios, for the expected values of Foresight. */
+  private scenarioProbabilities(): Record<string, number> {
+    const last = this.envelopes().filter((e) => e.status === 'accepted' && e.agent === 'predictive-strategic').at(-1);
+    const scenarios = ((last?.envelope.main_output as { scenarios?: { id: string; probability?: { point?: number } }[] } | undefined)?.scenarios ?? []).filter((s) => typeof s.probability?.point === 'number');
+    return Object.fromEntries(scenarios.map((s) => [s.id, s.probability!.point!]));
   }
 
   private result(status: SubmitResult['status'], seq: number | undefined, agent: string, errors: string[]): SubmitResult {
@@ -357,14 +392,14 @@ export class Run {
     const accepted = this.envelopes().filter((e) => e.status === 'accepted' && e.agent !== 'meta-orchestrator');
     const fams = accepted.map((e) => (e.envelope.provenance as { model_family?: string } | undefined)?.model_family);
     const known = [...new Set(fams.filter((f): f is string => !!f))];
-    const verified = fams.length > 0 && fams.every((f) => !!f);
+    const declared = fams.length > 0 && fams.every((f) => !!f);
     const policy = this.spec.policies.diversity;
     const multi_run: DiversityState['multi_run'] = {};
     for (const a of policy.multi_run_agents) {
       const n = accepted.filter((e) => e.agent === a).length;
       if (n) multi_run[a] = { runs: n, required: policy.runs };
     }
-    return { families: known, verified, monoculture: known.length <= 1, families_available: availableFamilies(this.engine.config), multi_run };
+    return { families: known, declared, monoculture: known.length <= 1, families_available: availableFamilies(this.engine.config), multi_run };
   }
 
   missingCoverage(): Record<string, number> {
@@ -442,17 +477,23 @@ export class Run {
     if (div.monoculture) {
       const cap = policy.diversity.monoculture_confidence_cap;
       if (CONFIDENCE_ORDER[level] > CONFIDENCE_ORDER[cap]) level = cap;
-      caps.push(div.verified ? `single model family (${div.families.join(', ') || 'unknown'}): capped at ${cap}` : `model families not declared in provenance: diversity unverified, capped at ${cap}`);
+      caps.push(div.declared ? `single model family (${div.families.join(', ') || 'unknown'}): capped at ${cap}` : `model families not declared in provenance: diversity unknown, capped at ${cap}`);
     }
     if (this.acks().some((a) => a.decision === 'override')) {
       const cap = policy.confidence.cap_on_human_override;
       if (CONFIDENCE_ORDER[level] > CONFIDENCE_ORDER[cap]) level = cap;
       caps.push(`a human override waived a rule requirement: capped at ${cap}`);
     }
+    if (!this.start().framing) {
+      const cap = policy.confidence.cap_without_framing;
+      if (CONFIDENCE_ORDER[level] > CONFIDENCE_ORDER[cap]) level = cap;
+      caps.push(`criteria and options were not fixed before the analysis: capped at ${cap}`);
+    }
     return { level, caps };
   }
 
-  async synthesize(raw: unknown): Promise<SynthesisResult> {
+  /** `asOf` is for replaying past decisions: the day the review date is compared with. It is recorded in the log. */
+  async synthesize(raw: unknown, opts: { asOf?: string } = {}): Promise<SynthesisResult> {
     const envelope = extractEnvelope(raw);
     const reasons: string[] = [];
     if (!envelope) reasons.push('no JSON object found in the synthesis');
@@ -461,6 +502,7 @@ export class Run {
       if (envelope.agent !== 'meta-orchestrator') reasons.push('only the meta-orchestrator can close the decision (R1)');
       const v = validateEnvelope(envelope);
       if (!v.valid) reasons.push(...v.errors.map((e) => `schema: ${e}`));
+      else reasons.push(...this.closingProblems(envelope, opts.asOf));
     }
     reasons.push(...this.blockingReasons());
     if (reasons.length) {
@@ -470,13 +512,35 @@ export class Run {
     const main = envelope!.main_output as Record<string, unknown>;
     const declared = ((main.confidence_level as { overall?: ConfidenceLevel } | undefined)?.overall ?? (envelope!.confidence as { level?: ConfidenceLevel }).level) as ConfidenceLevel;
     const { level, caps } = this.engineConfidence(declared);
+    const framing = this.start().framing;
+    const option_totals = framing ? weightedTotals(framing, (main.option_comparison as OptionScore[]) ?? []).totals : undefined;
     const diversity = this.diversity();
-    this.log.append('synthesis_accepted', { envelope, envelope_hash: hashOf(envelope), declared_confidence: declared, engine_confidence: level, caps, diversity });
+    this.log.append('synthesis_accepted', { envelope, envelope_hash: hashOf(envelope), declared_confidence: declared, engine_confidence: level, caps, diversity, ...(option_totals ? { option_totals } : {}), ...(opts.asOf ? { as_of: opts.asOf } : {}) });
     const record = this.buildMemoryRecord(envelope!, level, diversity);
     this.close('completed', 'synthesis accepted');
     record.log_head = this.log.head();
     await this.engine.memory.save(record);
-    return { run_id: this.id, accepted: true, reasons: [], engine_confidence: level, declared_confidence: declared, caps, diversity, memory_id: record.id, log_head: record.log_head };
+    return { run_id: this.id, accepted: true, reasons: [], engine_confidence: level, declared_confidence: declared, caps, diversity, memory_id: record.id, log_head: record.log_head, ...(option_totals ? { option_totals } : {}) };
+  }
+
+  /** What a schema cannot check on the synthesis: dates in the future, and a choice consistent with the criteria. */
+  private closingProblems(envelope: Record<string, unknown>, asOf?: string): string[] {
+    const out: string[] = [];
+    const main = envelope.main_output as { follow_up: { review_date: string }; decision: { option_id?: string; why_not_top?: string }; option_comparison?: OptionScore[] };
+    const today = asOf ?? new Date().toISOString().slice(0, 10);
+    if (main.follow_up.review_date <= today) out.push(`follow_up.review_date ${main.follow_up.review_date} is not in the future`);
+    const framing = this.start().framing;
+    if (!framing) return out;
+    if (!main.option_comparison?.length) return [...out, 'option_comparison is missing: score every option on the criteria fixed at the start'];
+    const { totals, errors } = weightedTotals(framing, main.option_comparison);
+    out.push(...errors);
+    const chosen = main.decision.option_id;
+    if (!chosen) out.push('decision.option_id is missing: name the option chosen');
+    else if (!totals.some((t) => t.option_id === chosen)) out.push(`decision.option_id ${chosen} is not in option_comparison`);
+    else if (!errors.length && totals.find((t) => t.option_id === chosen)!.total < totals[0].total && !main.decision.why_not_top?.trim()) {
+      out.push(`${chosen} is not the option with the highest weighted total (${totals[0].option_id}): explain why in decision.why_not_top`);
+    }
+    return out;
   }
 
   private close(status: 'completed' | 'aborted', note: string) {
@@ -525,6 +589,7 @@ export class Run {
     const main = synth.main_output as Record<string, unknown>;
     const decision = (main.decision ?? {}) as { statement?: string; type?: string; conditions?: string[] };
     const typeMap: Record<string, string> = { go: 'go', no_go: 'no_go', conditional_go: 'conditional', defer: 'defer', redesign: 'redesign' };
+    const followUp = main.follow_up as { owner: string; review_date: string; tripwires: { signal: string; threshold: string; action: string }[] };
     const accepted = this.envelopes().filter((e) => e.status === 'accepted');
     const status = this.status();
     return {
@@ -552,8 +617,11 @@ export class Run {
       final_decision: { statement: decision.statement ?? '', type: typeMap[decision.type ?? ''] ?? 'defer', conditions: decision.conditions ?? [], confidence: engineConfidence },
       engine_confidence: engineConfidence,
       diversity: { families: diversity.families, monoculture: diversity.monoculture },
-      predictions: this.predictions(),
-      next_review_date: typeof main.next_review === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(main.next_review) ? main.next_review : undefined,
+      // A derived prediction with no date of its own is checked at the review of the decision.
+      predictions: this.predictions().map((p) => ({ ...p, resolve_by: /^\d{4}-\d{2}-\d{2}/.test(p.resolve_by ?? '') ? p.resolve_by : followUp.review_date })),
+      next_review_date: followUp.review_date,
+      follow_up: followUp,
+      ...(start.framing ? { framing: start.framing } : {}),
       retrospective: { status: 'untested', last_updated: null, outcome_vs_prediction: null, what_materialized: null, what_did_not_materialize: null, unexpected_emergents: null, lessons_for_library: null },
     } as MemoryRecord;
   }

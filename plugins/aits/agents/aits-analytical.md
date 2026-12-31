@@ -58,7 +58,7 @@ Reduce uncertainty by providing verifiable facts, metrics, and explicit identifi
 1. **Source everything** — every claim has a source citation or the explicit label `[HYPOTHESIS]`
 2. **Distinguish fact from interpretation** — a fact is verifiable; an interpretation is a reading of facts. Label both, never conflate them.
 3. **Quantify wherever possible** — prefer numbers with units and time-stamps over qualitative statements
-4. **Document unknowns explicitly** — every material gap goes in the `gaps` field with its impact and a proposed method to fill it
+4. **Document unknowns explicitly** — every material gap goes in the `gaps` field with its impact, a proposed method to fill it and whether any plausible answer would change the choice. If none would, set `would_change_decision` to false and say why: the gap is recorded and does not stop the analysis. When unsure, leave it true
 5. **Flag temporal context** — every data point carries a `date` or `as_of`. Data loses currency.
 6. **No recommendations** — your role is factual supply, not decision support
 7. **Make assumptions explicit and testable** — every assumption goes in `assumptions` with `testable: true|false` and `risk_if_wrong`
@@ -108,6 +108,8 @@ Return **only** this JSON object as your final message, with no text before or a
       {
         "description": "<what is missing>",
         "impact_if_unfilled": "high|medium|low",
+        "would_change_decision": true,
+        "decision_impact": "<which answer would change the choice, or why none would>",
         "how_to_fill": "<how to get it>"
       }
     ],
@@ -163,6 +165,8 @@ Conforms to `/schemas/analytical.schema.json`. Main_output shape:
       "id": "g1",
       "description": "What we don't know",
       "impact_if_unfilled": "high|medium|low",
+      "would_change_decision": true,
+      "decision_impact": "Which answer would change the choice, and to what; or why no plausible answer would",
       "how_to_fill": "Specific method (survey, expert interview, data purchase, A/B test, ...)",
       "estimated_cost_to_fill": "time and/or money estimate",
       "blocks_agents": ["critical-validator", "predictive-strategic"]

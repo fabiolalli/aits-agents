@@ -51,7 +51,8 @@
       }
     },
     "hash": "30cf153f4e3fb4d42b927e9cf4b8a114079726511cd2e064a5b97d7aa8572135",
-    "status": "accepted"
+    "status": "accepted",
+    "source": "orchestrator"
   },
   {
     "seq": 2,
@@ -102,12 +103,14 @@
           "id": "churn-spike",
           "statement": "SMB monthly churn exceeds 3% within 90 days",
           "probability": 0.55,
-          "source_ref": "rk1"
+          "source_ref": "rk1",
+          "resolve_by": "2026-06-30"
         }
       ]
     },
-    "hash": "fe94a697cf2e5680f0fc7b63ebc92f42f13105ddd7ba9657a5a06ec67e1fc69b",
-    "status": "accepted"
+    "hash": "e8bee0b40851751e98806dc56c310c458745ad36d42a108d77e4cd15633bf553",
+    "status": "accepted",
+    "source": "orchestrator"
   },
   {
     "seq": 3,
@@ -158,12 +161,14 @@
           "id": "churn-spike",
           "statement": "SMB monthly churn exceeds 3% within 90 days",
           "probability": 0.4,
-          "source_ref": "rk1"
+          "source_ref": "rk1",
+          "resolve_by": "2026-06-30"
         }
       ]
     },
-    "hash": "31ea60ae347402d7a14fca70006ecc4f047ea73b3dd89dbecc422f8cb06ce897",
-    "status": "accepted"
+    "hash": "d6379e5869abb9200e2e3f3a855f0cb581ee626a9fb87a94e151f64a4ce570ed",
+    "status": "accepted",
+    "source": "orchestrator"
   },
   {
     "seq": 4,
@@ -195,7 +200,8 @@
       }
     },
     "hash": "459268c73665924c49a192e43e28b440383c1740f9a251696535c15f425ad40e",
-    "status": "accepted"
+    "status": "accepted",
+    "source": "orchestrator"
   },
   {
     "seq": 5,
@@ -253,7 +259,8 @@
       }
     },
     "hash": "31a8595c2497a825f07be7f1261fe7b245f58a951d874057a8f432336d5e2773",
-    "status": "accepted"
+    "status": "accepted",
+    "source": "orchestrator"
   },
   {
     "seq": 6,
@@ -311,6 +318,7 @@
       }
     },
     "hash": "eab7f77a4ff5a51e47efa54b7df1a8ecf784d5086e60e76c74d31a030f2acb56",
-    "status": "accepted"
+    "status": "accepted",
+    "source": "orchestrator"
   }
 ]

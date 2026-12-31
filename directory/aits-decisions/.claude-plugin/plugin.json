@@ -1,0 +1,20 @@
+{
+  "name": "aits-decisions",
+  "displayName": "AITS Decisions",
+  "version": "3.1.0",
+  "description": "Eleven agents look at a complex decision from separate angles (facts, people, risks, value, options, ethics, scenarios), stop at the points only you can settle, and close with a choice, an owner and a review date.",
+  "author": {
+    "name": "Fabio Lalli",
+    "url": "https://github.com/fabiolalli"
+  },
+  "homepage": "https://aits.fabiolalli.com",
+  "repository": "https://github.com/fabiolalli/aits-agents",
+  "license": "MIT",
+  "keywords": [
+    "decision-making",
+    "critical-thinking",
+    "multi-agent",
+    "risk-assessment",
+    "human-in-the-loop"
+  ]
+}

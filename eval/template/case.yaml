@@ -5,12 +5,23 @@ problem: <the decision, as it was framed at the time>
 graph: <full | quick | diverge | playbook id>
 decided_on: <YYYY-MM-DD>
 outcome_known_on: <YYYY-MM-DD>
+# Fixed before running anything, from what was known at the time.
+framing:
+  criteria:
+    - { id: <id>, name: <criterion>, weight: 3 }
+    - { id: <id>, name: <criterion>, weight: 2 }
+  options:
+    - { id: <id>, title: <option> }
+  reversibility: <reversible | partial | irreversible>
+  stakes: <low | medium | high>
 truth:
   # Risks that actually happened, in plain words. Matched by word overlap against the risk maps.
   materialized_risks: []
   # Id or name of the scenario that actually occurred, if Predictive-Strategic ran.
   scenario_occurred:
-  # Gates you believe should have fired (R1..R8, R2a).
+  # Decision types that would have been right, knowing the outcome (go, no_go, conditional_go, defer, redesign).
+  right_decision: []
+  # Gates you believe should have fired (R1..R9, R2a).
   expected_gates: []
   # Your judgement today: was the decision right?
   decision_was_right:

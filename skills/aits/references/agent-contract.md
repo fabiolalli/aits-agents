@@ -82,7 +82,7 @@ Every output includes these **common envelope fields** (defined in `schemas/_env
 - `gaps_or_assumptions` — explicit list of what's missing or assumed
 - `quality_self_check` — agent's self-evaluation against its quality metrics
 - `provenance` (3.0) — runtime, model family, model, tier and run index. Filled by the adapter or the orchestrator from the user configuration, never invented by the agent
-- `predictions` (3.0) — explicit, resolvable probabilities (`id`, `statement`, `probability`, `resolve_by`) used for calibration. Critical-Validator, Predictive-Strategic and Foresight must emit them; the engine also derives them from risk maps and scenarios
+- `predictions` (3.0) — explicit, resolvable probabilities (`id`, `statement`, `probability`, `resolve_by`) used for calibration. `resolve_by` is mandatory: a prediction with no date is never checked. Critical-Validator, Predictive-Strategic and Foresight must emit them; the engine also derives them from risk maps and scenarios
 
 ### 8. HITL Escalation Triggers (new in 2.0)
 
@@ -167,7 +167,7 @@ A map from target agent name to the payload destined for that agent. The payload
 
 ```json
 {
-  "gaps": [{ "description": "...", "impact_if_unfilled": "...", "how_to_fill": "..." }],
+  "gaps": [{ "description": "...", "impact_if_unfilled": "...", "would_change_decision": true, "decision_impact": "...", "how_to_fill": "..." }],
   "assumptions": [{ "statement": "...", "testable": true, "risk_if_wrong": "..." }]
 }
 ```
@@ -191,9 +191,10 @@ A map from target agent name to the payload destined for that agent. The payload
 From 3.0, enforcement is performed by the AITS engine (`aits-core`), not by the model. Every envelope is submitted to the engine, which:
 
 1. Validates it against its schema with a deterministic validator
-2. Evaluates the inviolable rules declared in `rules.yaml`
-3. Opens gates that only a human can close, and records unmet requirements that block the synthesis
-4. Appends every event to a hash-chained decision log, optionally signed with the user's key
+2. Recomputes the figures that follow from others (severity, risk levels, expected values), keeps the declared ones in the log, and refuses scenario probabilities that exceed 1
+3. Evaluates the inviolable rules declared in `rules.yaml` on the recomputed figures
+4. Opens gates that only a human can close, and records unmet requirements that block the synthesis
+5. Appends every event to a hash-chained decision log, optionally signed with the user's key
 
 A failed validation is retried once with the engine's error list as correction instructions; a second failure for the same agent opens a mandatory gate (rule R7). When no engine is reachable, the orchestrator declares `enforcement: absent` in the synthesis: the rules then hold only as instructions.
 

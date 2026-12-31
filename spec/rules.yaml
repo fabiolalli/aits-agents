@@ -2,7 +2,9 @@
 #
 # Condition:  when.any / when.all of selectors
 #   selector: { agent | agent_not, path, op, value }
-#   path: dotted path, [*] expands arrays. op: exists | truthy | eq | in | gte | lte | count_gte
+#   path: dotted path, [*] expands arrays. op: exists | truthy | eq | in | gte | lte | count_gte | any_item
+#   any_item: an item of the array has every field of value, and not every field of unless
+#   Severities, risk levels and expected values are the ones the engine computed, not the declared ones.
 # Effects:
 #   reject: the envelope is recorded as a violation and does not count as a valid output
 #   gate: blocking (only a human closes it, synthesis blocked meanwhile) | advisory (recorded, never blocks)
@@ -23,8 +25,9 @@ rules:
     title: Missing high-impact data returns to Analytical
     when:
       any:
-        - { agent_not: [analytical], path: "main_output.gaps[*].impact_if_unfilled", op: eq, value: high }
-        - { agent_not: [analytical], path: "gaps_or_assumptions.gaps[*].impact_if_unfilled", op: eq, value: high }
+        - { agent_not: [analytical], path: main_output.gaps, op: any_item, value: { impact_if_unfilled: high }, unless: { would_change_decision: false } }
+        - { agent_not: [analytical], path: gaps_or_assumptions.gaps, op: any_item, value: { impact_if_unfilled: high }, unless: { would_change_decision: false } }
+    covers_same_gap_as: [R2a]
     require: { agents: [analytical], mode: any }
     gate: blocking
 
@@ -32,7 +35,8 @@ rules:
     title: Analytical reports a high-impact data gap
     when:
       any:
-        - { agent: analytical, path: "main_output.gaps[*].impact_if_unfilled", op: eq, value: high }
+        - { agent: analytical, path: main_output.gaps, op: any_item, value: { impact_if_unfilled: high }, unless: { would_change_decision: false } }
+    covers_same_gap_as: [R2]
     gate: blocking
 
   - id: R3
@@ -82,3 +86,6 @@ rules:
       any:
         - { path: "hitl_flags[*].severity", op: eq, value: blocking }
     gate: blocking
+
+  # R9 (quick path chosen for a decision framed as irreversible or high-stakes) is built into the
+  # engine: it depends on how the run was started, not on an agent output. Blocking.

@@ -1,6 +1,6 @@
 # AITS — Adaptive Intelligence Thinking System
 
-**Version 3.0.2** · by [Fabio Lalli](https://github.com/fabiolalli) · Website: [aits.fabiolalli.com](https://aits.fabiolalli.com/en) (English and Italian: docs, install guide and an [interactive demo](https://aits.fabiolalli.com/en/demo))
+**Version 3.1.0** · by [Fabio Lalli](https://github.com/fabiolalli) · Website: [aits.fabiolalli.com](https://aits.fabiolalli.com/en) (English and Italian: docs, install guide and an [interactive demo](https://aits.fabiolalli.com/en/demo))
 
 A decision-making framework evolved from Edward de Bono's *Six Thinking Hats* (1985) into a multi-agent operating system for decisions: separate cognitive perspectives, formal rules, human gates, memory, and a deterministic engine that enforces all of it whatever model or runtime you use.
 
@@ -69,9 +69,15 @@ Before announcing 3.0, the plugin was run in real Claude Code sessions on an Ita
 
 The memory also becomes portable. On claude.ai, through an API or in any temporary container, the `.aits/` folder disappears at the end of the session, and with it the outcomes that calibration needs. `aits memory export` writes a bundle of decisions, predictions with their outcomes and reviewed patterns; `aits memory import` merges it into another memory, fills in the outcomes it lacks and reports, without overwriting, the ones that disagree. The same operations are available as MCP tools.
 
+### Version 3.1 — figures that add up, decisions that are followed up
+
+3.1 comes from two sources: the limits seen in the first real sessions, and a comparison with other open decision systems. In the sessions one quick decision had raised twelve gates, ten of them on a single gap; now one human answer covers the same gap in later outputs, and a gap that would not change the choice opens no gate. Testing the engine showed that it validated the format of the numbers and not the numbers: a severity written too low was enough to miss rule R3. It now recomputes them.
+
+From other projects come four ideas: criteria fixed before the options are judged, with doing nothing always among them ([bakeoff](https://github.com/CoriChui/bakeoff)); depth chosen from reversibility and stakes (bakeoff, [Council of High Intelligence](https://github.com/0xNyk/council-of-high-intelligence)); information valued by whether it would change the decision, and a measured comparison with a model that uses no method ([Skills for Decision Making](https://github.com/romainsimon/skills-for-decision-making)); stop criteria with an owner and a date (Council of High Intelligence).
+
 ### Where it is going
 
-The same sessions exposed limits in the method that 3.1 will address. Every new output reporting the same data gap reopened a gate the human had already closed, so one quick decision raised twelve gates, ten of them on a single gap: a human acceptance should cover the same gap in later outputs. Gate answers need a way to say "change the plan", distinct from `proceed`. The diversity policy asks for several independent runs of Critical-Validator and Predictive-Strategic, but the orchestrator ran them once and the engine only reported it: quick mode needs an explicit choice between fewer runs and a blocking check.
+Gate answers need a way to say "change the plan", distinct from `proceed`. The diversity policy asks for several independent runs of Critical-Validator and Predictive-Strategic, but the orchestrator ran them once and the engine only reported it: quick mode needs an explicit choice between fewer runs and a blocking check.
 
 Then evidence. The eval harness in `eval/` replays past decisions with known outcomes, and for now it holds a single synthetic case; real cases will show, with numbers, whether v3 calibrates better than v2 at equal models. After twenty resolved predictions per agent the engine starts recalibrating their probabilities on its own. If you have a past decision whose outcome you now know, it is the most useful contribution you can make.
 
@@ -103,6 +109,7 @@ packages/core/        aits-core: the engine (validator, rules and gates, log, me
 packages/cli/         aits CLI, aits-mcp server, runtime hooks, A2A endpoint, adapter builder, eval harness
 plugins/aits/         Claude Code adapter (generated from spec/)
 skills/aits/          Agent Skills adapter with the engine as scripts/aits.mjs (generated from spec/)
+directory/            text-only edition for plugin directories (generated from spec/)
 aits.config.yaml      yours: which model serves each tier, memory embedder, signing key
 ```
 
@@ -132,6 +139,10 @@ To update an existing install:
 
 Then restart Claude Code so the new hooks and MCP server are loaded.
 
+### Text-only edition for plugin directories
+
+`directory/aits-decisions` is the same method without the engine: no hooks, no server, no scripts, for directories that accept only text from publishers they have not verified. Its rules are instructions the model follows, not checks a program enforces, and its synthesis says so. Use the plugin above when you need enforcement, the hash-chained log and calibration. The folder is generated with `aits build --target directory` and checked by `scripts/check-directory.mjs`.
+
 ### Any runtime that reads Agent Skills
 
 Copy `skills/aits/` into the skills folder your runtime reads (for example `.agents/skills/aits/` in a project). The skill tells the orchestrating model to use the engine through MCP when available, otherwise through `node scripts/aits.mjs`, otherwise to declare `enforcement: absent`.
@@ -152,11 +163,11 @@ Point the client to the engine bundled in the skill folder:
 }
 ```
 
-Tools: `aits_start_run`, `aits_plan`, `aits_submit`, `aits_status`, `aits_gate_respond`, `aits_skip_agent`, `aits_aggregate`, `aits_synthesize`, `aits_recall`, `aits_record_outcome`, `aits_calibration`, `aits_patterns`, `aits_memory_export`, `aits_memory_import`, `aits_verify`, `aits_export`. When the client supports MCP elicitation, gates are asked to the human directly through a form and a decision sent by the model is ignored. If nobody answers the form (headless sessions such as `claude -p`), the engine accepts the human's words relayed by the model in `user_quote` and records the gate as `agent_relayed`; set `gates.elicitation: never` to skip the form. Gates raised by the same output can be answered with one decision by passing their ids separated by commas (`R2a#1,R8#1`).
+Tools: `aits_start_run`, `aits_plan`, `aits_submit`, `aits_status`, `aits_gate_respond`, `aits_skip_agent`, `aits_aggregate`, `aits_synthesize`, `aits_recall`, `aits_record_outcome`, `aits_due`, `aits_calibration`, `aits_patterns`, `aits_memory_export`, `aits_memory_import`, `aits_verify`, `aits_export`. When the client supports MCP elicitation, gates are asked to the human directly through a form and a decision sent by the model is ignored. If nobody answers the form (headless sessions such as `claude -p`), the engine accepts the human's words relayed by the model in `user_quote` and records the gate as `agent_relayed`; set `gates.elicitation: never` to skip the form. Gates raised by the same output can be answered with one decision by passing their ids separated by commas (`R2a#1,R8#1`).
 
 ### Configuration
 
-Copy `aits.config.example.yaml` to `aits.config.yaml` in your project. Without it the engine works, but it cannot tell which models produced the outputs: provenance stays empty and the report marks model diversity as unverified. Map each tier to the models you want, give each model a family label, and choose the memory embedder (local hashing by default, or any OpenAI-compatible embeddings endpoint, including a local one). `gates.elicitation` (`auto` or `never`, also settable with `AITS_ELICITATION`) decides whether gates are first asked through the client's form. To build the Claude Code plugin with your own tier mapping:
+Copy `aits.config.example.yaml` to `aits.config.yaml` in your project. Without it the engine works, but it cannot tell which models produced the outputs: provenance stays empty and the report marks model diversity as unknown. Map each tier to the models you want, give each model a family label, and choose the memory embedder (local hashing by default, or any OpenAI-compatible embeddings endpoint, including a local one). `gates.elicitation` (`auto` or `never`, also settable with `AITS_ELICITATION`) decides whether gates are first asked through the client's form. To build the Claude Code plugin with your own tier mapping:
 
 ```
 node skills/aits/scripts/aits.mjs build --target claude-code --config aits.config.yaml --out .
@@ -184,7 +195,7 @@ Claude Code namespaces plugin commands with the plugin name, so from 3.0.1 the c
 ### Command line
 
 ```
-aits start "Raise the SMB price from 29 to 35 EUR?" --graph go-no-go --mode autonomous
+aits start "Raise the SMB price from 29 to 35 EUR?" --graph go-no-go --mode autonomous --framing framing.json
 aits submit analytical.json
 aits status
 aits gate R3#1 proceed --quote "Go ahead, with grandfathering for older customers"
@@ -211,6 +222,9 @@ Declared in [`spec/rules.yaml`](./spec/rules.yaml) and evaluated by the engine a
 | R6 | Ethical-Governance finds a red line | Blocking gate |
 | R7 | The same agent fails schema validation on two consecutive attempts (copies of one output count once) | Blocking gate |
 | R8 | Any agent raises a blocking `hitl_flag` | Blocking gate |
+| R9 | The quick path is chosen for a decision framed as irreversible or high-stakes | Blocking gate |
+
+Severities, risk levels and expected values are the ones the engine computes. R2 and R2a ignore gaps that no plausible answer would make relevant to the choice, when the agent says why.
 
 A human answers a gate with `proceed`, `provide_context`, `override` (waives the rule requirement, needs a justification and caps the engine confidence) or `abort`. The synthesis is refused while a blocking gate is open, a requirement is unmet, or an agent required by the playbook graph has neither run nor been skipped by a human.
 
@@ -218,7 +232,7 @@ A human answers a gate with `proceed`, `provide_context`, `override` (waives the
 
 ## Engine confidence
 
-The confidence reported to the user is computed by the engine, not declared by the model: the weakest confidence among critical inputs, lowered to `low` for an agent whose past forecasts do not beat the base rate, capped at `medium` when all outputs come from one model family (or families are not declared), and capped at `medium` after a human override. The report shows the declared and the computed confidence side by side, with the reasons.
+The confidence reported to the user is computed by the engine, not declared by the model: the weakest confidence among critical inputs, lowered to `low` for an agent whose past forecasts do not beat the base rate, capped at `medium` when all outputs come from one model family (or families are not declared), capped at `medium` after a human override, and capped at `medium` when the decision was not framed at the start. The report shows the declared and the computed confidence side by side, with the reasons.
 
 ---
 
@@ -226,6 +240,7 @@ The confidence reported to the user is computed by the engine, not declared by t
 
 - `aits recall "<query>"` finds similar past decisions by meaning, not by tag.
 - Every closed decision stores its predictions: the ones agents declare, plus the risks of severity ≥ 10 and the scenario probabilities.
+- `aits due` lists the predictions whose date has passed and that nobody has scored yet.
 - `aits outcome <decision> <prediction> 0|1` records what happened; `aits calibrate` reports Brier score, skill over the base rate and reliability by agent, model family and tier. From 20 resolved predictions per agent the engine fits a recalibration.
 - `aits patterns scan` proposes new archetypes from clusters of three or more similar decisions; a human approves or rejects them.
 - `aits memory export --out <file>` writes a portable bundle of decisions, predictions with outcomes and reviewed patterns; `aits memory import <file>` merges it into another memory. Records are matched by id, missing outcomes are filled in, conflicting outcomes are reported and never overwritten, vectors and calibration are rebuilt with the local embedder.

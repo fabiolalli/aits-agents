@@ -17,7 +17,7 @@ This command activates the Meta-Orchestrator in **supervised mode** — the high
 
 ## What happens
 
-1. **Intake** — Meta-Orchestrator reads your problem, matches against `references/pattern-library.md`, searches `.aits/memory/` for similar past decisions, detects a matching playbook from `playbooks/`
+1. **Intake** — Meta-Orchestrator reads your problem, fixes with you the criteria and their weights, the options (doing nothing included), reversibility and stakes, matches against `references/pattern-library.md`, searches `.aits/memory/` for similar past decisions, detects a matching playbook from `playbooks/`
 2. **Plan announcement** — Meta-Orchestrator tells you the pattern match, the playbook choice, and the planned agent sequence
 3. **Execution** — Agents run in sequence. After **each** agent, a checkpoint is presented:
 
@@ -43,7 +43,7 @@ This command activates the Meta-Orchestrator in **supervised mode** — the high
 
 4. **Mandatory gates** — even in supervised mode, inviolable rules trigger explicit mandatory gates with rule citation
 5. **Conflict resolution** — when agents conflict, `references/conflict-matrix.md` is consulted and the assigned arbiter is invoked
-6. **Synthesis** — Meta-Orchestrator produces the final integrated output with decision, action plan, conflicts resolved, confidence level, and uncovered dimensions
+6. **Synthesis** — Meta-Orchestrator produces the final integrated output with decision, action plan, conflicts resolved, confidence level, uncovered dimensions, and a follow-up: owner, review date, signals that would stop or reopen the decision
 7. **Memory** — the decision record is saved to `.aits/memory/` for future pattern learning
 8. **Dashboard (optional)** — if you include "generate dashboard" in your command, an HTML dashboard is produced
 

@@ -76,6 +76,7 @@ Conforms to `/schemas/foresight.schema.json`. Main_output:
 
 ```json
 {
+  "scenarios_mutually_exclusive": true,
   "options_inventory": [
     { "option_id": "o1", "name": "...", "source_agent": "creative-generative|analytical|user" }
   ],
@@ -152,9 +153,11 @@ Conforms to `/schemas/foresight.schema.json`. Main_output:
 }
 ```
 
+Include `status-quo` among the options whenever the framing lists it. The engine recomputes `expected_value_probability_weighted` when every cell of an option has a numeric `value`.
+
 ## Predictions for Calibration (3.0)
 
-For each early-warning signal, add an entry to the envelope `predictions` array: the probability that the signal crosses its threshold within the review window, with `source_ref` set to the signal and the scenario it indicates. Robustness rankings are not predictions; do not convert them into probabilities.
+For each early-warning signal, add an entry to the envelope `predictions` array: the probability that the signal crosses its threshold within the review window, with `resolve_by` set to the date (YYYY-MM-DD) the window closes and `source_ref` set to the signal and the scenario it indicates. Robustness rankings are not predictions; do not convert them into probabilities.
 
 Write probabilities you would be willing to be scored on. Overconfident or uniformly cautious estimates both lower your calibration score.
 

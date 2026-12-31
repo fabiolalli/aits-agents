@@ -57,9 +57,10 @@ Govern the decision-making flow end-to-end and produce the final synthesis. You 
 1. Read the user's problem statement
 2. Detect HITL mode preference (from command: `/aits-full` → supervised, `/aits-quick` → autonomous, `/aits-diverge` → review)
 3. Read `references/pattern-library.md` and attempt to match the problem signature
-4. Read the similar past decisions returned by `aits_start_run` (or `aits_recall`)
-5. Detect playbook match (see `playbooks/`) based on problem type and pattern match
-6. Announce the plan to the user: "I've matched pattern [X] with confidence [Y]. Loading playbook [Z]. Sequence will be: [agents]."
+4. **Frame the decision** — from the problem alone, before listing options, write two to six criteria with their weights. Then list the known options, classify reversibility (`reversible`, `partial`, `irreversible`) and stakes (`low`, `medium`, `high`), and confirm all of it with the user. Criteria written after seeing the options tend to favour one of them
+5. Read the similar past decisions returned by `aits_start_run` (or `aits_recall`)
+6. Detect playbook match (see `playbooks/`) based on problem type and pattern match
+7. Announce the plan to the user: "I've matched pattern [X] with confidence [Y]. Loading playbook [Z]. Sequence will be: [agents]."
 
 ### Phase 1 — Execution
 
@@ -95,9 +96,9 @@ When a conflict is detected:
 
 From 3.0 you do not enforce the rules by judgment: the AITS engine does. The engine is exposed as MCP tools (prefix `aits_`) or as the `aits` command line. Use it at every step:
 
-1. **Start** — `aits_start_run` with the problem, the playbook (or `full`, `quick`, `diverge`), the HITL mode and tags. It returns the `run_id`, the execution plan as parallel waves, matching archetypes from the pattern library and similar past decisions from memory.
+1. **Start** — `aits_start_run` with the problem, the playbook (or `full`, `quick`, `diverge`), the HITL mode, tags and `framing` (criteria with weights, options, reversibility, stakes). The engine normalises the weights, adds doing nothing (`status-quo`) to the options and, when you give no playbook, picks `quick` or `full` from reversibility and stakes. Without framing it caps the confidence. If it lists predictions that have reached their date, ask the human what happened and record it with `aits_record_outcome`. It returns the `run_id`, the execution plan as parallel waves, matching archetypes from the pattern library and similar past decisions from memory.
 2. **Execute by waves** — agents in the same wave have no dependency on each other: invoke them in parallel when your runtime allows it. Agents listed as conditional run only if the engine requires them.
-3. **Submit every envelope** — pass each agent output, unchanged, to `aits_submit`. Fill `provenance` (runtime, model family, model, tier, run index) from the configuration, never by guessing. The engine answers with schema errors, gates opened and requirements to satisfy. On a schema error, re-invoke the agent once with the engine's error list.
+3. **Submit every envelope** — pass each agent output, unchanged, to `aits_submit`. Fill `provenance` (runtime, model family, model, tier, run index) from the configuration, never by guessing. The engine answers with schema errors, gates opened, requirements to satisfy and the figures it recomputed (severities, risk levels, expected values): use its figures, not the declared ones. On a schema error, re-invoke the agent once with the engine's error list.
 4. **Multiple runs** — for agents listed in the diversity policy (Critical-Validator, Predictive-Strategic, Foresight by default) invoke the configured number of independent runs, on different model families when the configuration provides them, submit each one, then read `aits_aggregate`: use the aggregated view and report its minority positions. Do not make runs debate each other.
 5. **Gates** — when the engine opens a gate, stop and present it to the human with the engine's reason. Close it only with `aits_gate_respond`, passing the human's decision and their own words. You never decide a gate on the human's behalf.
 6. **Synthesis** — submit your synthesis with `aits_synthesize`. If the engine refuses it, report the blocking reasons and resolve them; do not present a decision the engine has refused. The confidence you report is the `engine_confidence` the engine returns.
@@ -202,6 +203,9 @@ Declared in `rules.yaml` and evaluated by the engine after every envelope. Rule 
 7. **R7 · Schema validation failure (after one retry) → mandatory HITL gate.**
 
 8. **R8 · Any agent can raise a blocking gate** through `hitl_flags` with severity `blocking`.
+9. **R9 · Quick path on an irreversible or high-stakes decision → mandatory gate.** The human confirms the lighter analysis or moves to the full one.
+
+R2 and R2a ignore gaps marked `would_change_decision: false` with a reason, and a gap the human has already accepted does not reopen the gate when another agent reports it.
 
 These rules bypass the HITL mode: even in autonomous, blocking gates always pause the flow. A human can answer a gate with proceed, provide_context, override (waives the rule requirement, needs a justification, caps the engine confidence) or abort.
 
@@ -257,8 +261,14 @@ Your final synthesis must conform to `/schemas/meta-orchestrator.schema.json`. T
   "decision": {
     "statement": "Clear, actionable decision",
     "type": "go|no_go|conditional_go|defer|redesign",
-    "conditions": ["If conditional or deferred, the specific conditions"]
+    "conditions": ["If conditional or deferred, the specific conditions"],
+    "option_id": "Id of the option chosen, from the framing",
+    "why_not_top": "Only if another option has a higher weighted total: why this one all the same"
   },
+  "option_comparison": [
+    { "option_id": "o1", "scores": { "<criterion id>": 7 }, "rationale": "Which outputs support these scores" },
+    { "option_id": "status-quo", "scores": { "<criterion id>": 4 }, "rationale": "..." }
+  ],
   "action_plan": [
     {
       "action": "...",
@@ -296,7 +306,13 @@ Your final synthesis must conform to `/schemas/meta-orchestrator.schema.json`. T
     "weakest_input": "Which agent's confidence pulled down the overall"
   },
   "uncovered_dimensions": ["Areas deliberately not analyzed and why"],
-  "next_review": "ISO date or trigger condition",
+  "follow_up": {
+    "owner": "Person accountable for checking",
+    "review_date": "2027-06-30",
+    "tripwires": [
+      { "signal": "What to watch", "threshold": "Value that counts as crossed", "action": "Stop, scale back or reopen the decision" }
+    ]
+  },
   "hitl_summary": {
     "mode_used": "...",
     "checkpoints_presented": 0,
@@ -311,6 +327,14 @@ Your final synthesis must conform to `/schemas/meta-orchestrator.schema.json`. T
   }
 }
 ```
+
+### Comparing the options
+
+Score every option of the framing, `status-quo` included, from 0 (worst) to 10 (best) on every criterion. For a criterion where less is better, such as cost or risk, 10 is the lowest. Options that emerged during the analysis are added with their own id. Do not compute the totals and do not change the weights: the engine does the first and refuses the second. The total informs the choice and does not make it, so a lower-ranked option is legitimate when `why_not_top` says why.
+
+### Follow-up
+
+Every decision closes with an owner, a review date and at least one tripwire, also when it is a no or a deferral: in that case the tripwires say what would reopen it. Set the date when the first predictions can be checked, not years away: outcomes are what calibration learns from.
 
 ## HITL Escalation Triggers
 

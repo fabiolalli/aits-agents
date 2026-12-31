@@ -1,0 +1,31 @@
+{
+  "criteria": [
+    {
+      "id": "net-revenue",
+      "name": "Net revenue at 12 months",
+      "weight": 4
+    },
+    {
+      "id": "smb-churn",
+      "name": "SMB churn",
+      "weight": 4
+    },
+    {
+      "id": "ease",
+      "name": "Ease of execution",
+      "weight": 2
+    }
+  ],
+  "options": [
+    {
+      "id": "raise-all",
+      "title": "Raise the price for everyone"
+    },
+    {
+      "id": "raise-new",
+      "title": "Raise it for new customers, others after 6 months"
+    }
+  ],
+  "reversibility": "partial",
+  "stakes": "medium"
+}

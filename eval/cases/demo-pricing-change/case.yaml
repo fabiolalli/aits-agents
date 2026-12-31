@@ -6,9 +6,11 @@ problem: Raise the price of the SMB plan from 29 to 35 EUR per seat?
 graph: go-no-go
 decided_on: 2026-03-02
 outcome_known_on: 2026-06-30
+framing: {"criteria": [{"id": "net-revenue", "name": "Net revenue at 12 months", "weight": 4}, {"id": "smb-churn", "name": "SMB churn", "weight": 4}, {"id": "ease", "name": "Ease of execution", "weight": 2}], "options": [{"id": "raise-all", "title": "Raise the price for everyone"}, {"id": "raise-new", "title": "Raise it for new customers, others after 6 months"}], "reversibility": "partial", "stakes": "medium"}
 truth:
   materialized_risks:
     - Competitor answers with a free tier
   scenario_occurred: sc2
   expected_gates: [R3]
+  right_decision: [conditional_go]
   decision_was_right: true

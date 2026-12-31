@@ -102,7 +102,7 @@ describe('rules and gates', () => {
     const ok = await run.synthesize(synthesis({ level: 'high' }));
     expect(ok.accepted).toBe(true);
     expect(ok.engine_confidence).toBe('medium');
-    expect(ok.caps!.join(' ')).toMatch(/diversity unverified/);
+    expect(ok.caps!.join(' ')).toMatch(/diversity unknown/);
     expect(run.state()).toBe('completed');
     const rec = engine.memory.get(run_id)!;
     expect(rec.final_decision.type).toBe('conditional');
@@ -182,6 +182,151 @@ describe('rules and gates', () => {
     run.respondToGate('R2a#1', 'abort', 'cli', { justification: 'Not enough data' });
     expect(run.state()).toBe('aborted');
     expect(() => run.submit(critical())).toThrow(/aborted/);
+  });
+});
+
+describe('figures recomputed by the engine', () => {
+  const start = async (graph = 'quick') => {
+    const engine = new Engine(tmpDir());
+    const { run_id } = await engine.start({ problem: 'Figures', graph });
+    return engine.open(run_id);
+  };
+  const wrong = () => {
+    const env = critical();
+    const main = env.main_output as { risk_map: Record<string, unknown>[]; overall_risk_level: string };
+    Object.assign(main.risk_map[0], { probability: 5, impact: 5, severity: 9, severity_level: 'medium' });
+    main.overall_risk_level = 'medium';
+    return env;
+  };
+
+  it('a severity declared too low still triggers R3', async () => {
+    const run = await start();
+    const env = wrong();
+    const r = run.submit(env);
+    expect(r.status).toBe('accepted');
+    expect(r.corrections).toEqual([
+      { path: 'main_output.risk_map.0.severity', declared: 9, computed: 25 },
+      { path: 'main_output.risk_map.0.severity_level', declared: 'medium', computed: 'critical' },
+      { path: 'main_output.overall_risk_level', declared: 'medium', computed: 'critical' },
+    ]);
+    expect(r.open_gates.map((g) => g.id)).toContain('R3#1');
+    expect(r.unmet_requirements.map((x) => x.rule)).toContain('R3');
+    // The log keeps what the agent wrote; the same output sent again is still a duplicate.
+    expect(JSON.stringify(run.entries())).toContain('"severity":9');
+    expect(run.submit(env).status).toBe('duplicate');
+    expect(run.predictions().some((p) => p.statement.startsWith('Risk materialises'))).toBe(true);
+  });
+
+  it('refuses alternative scenarios whose probabilities exceed 1', async () => {
+    const run = await start('full');
+    const r = run.submit(predictive({ probs: [0.9, 0.9, 0.9] }));
+    expect(r.status).toBe('invalid');
+    expect(r.errors.join(' ')).toMatch(/sum to 2.7/);
+    const together = predictive({ probs: [0.9, 0.9, 0.9] });
+    (together.main_output as Record<string, unknown>).scenarios_mutually_exclusive = false;
+    expect(run.submit(together).status).toBe('accepted');
+    expect(run.submit(predictive({ probs: [0.5, 0.2, 0.1] })).status).toBe('accepted');
+  });
+
+  it('recomputes the expected value of an option from the matrix', async () => {
+    const run = await start('full');
+    run.submit(predictive());
+    const cell = (option_id: string, scenario_id: string, value: number) => ({ option_id, scenario_id, performance_rating: 'good', outcome_quantitative: { metric: 'net_value', value, unit: 'EUR' } });
+    const r = run.submit(
+      envelope('foresight', {
+        options_inventory: [{ option_id: 'o1', name: 'A' }],
+        scenarios_inventory: [{ scenario_id: 'sc1', frame: 'baseline' }, { scenario_id: 'sc2', frame: 'pessimistic' }, { scenario_id: 'sc3', frame: 'competitive_move' }],
+        options_scenarios_matrix: [cell('o1', 'sc1', 100), cell('o1', 'sc2', -50), cell('o1', 'sc3', 10)],
+        robustness_ranking: [{ option_id: 'o1', robustness_level: 'sensitive', expected_value_probability_weighted: 80 }],
+        strategic_recommendation: { recommended_option: 'o1' },
+      }),
+    );
+    expect(r.status, r.errors.join('; ')).toBe('accepted');
+    expect(r.corrections).toEqual([{ path: 'main_output.robustness_ranking.0.expected_value_probability_weighted', declared: 80, computed: 37 }]);
+  });
+});
+
+describe('gaps', () => {
+  it('a gap that would not change the choice is recorded and opens no gate', async () => {
+    const engine = new Engine(tmpDir());
+    const { run_id } = await engine.start({ problem: 'Gaps', graph: 'quick' });
+    const run = engine.open(run_id);
+    expect(run.submit(analytical({ highGap: true, gap: { would_change_decision: false } })).status).toBe('invalid');
+    const r = run.submit(analytical({ highGap: true, gap: { would_change_decision: false, decision_impact: 'Even at the worst plausible churn the pilot still pays back' } }));
+    expect(r.status).toBe('accepted');
+    expect(r.open_gates).toHaveLength(0);
+    expect(run.submit(analytical({ highGap: true, gap: { would_change_decision: true } })).open_gates.map((g) => g.rule)).toEqual(['R2a']);
+  });
+
+  it('one human answer covers the same gap in later outputs, and only that gap', async () => {
+    const engine = new Engine(tmpDir());
+    const { run_id } = await engine.start({ problem: 'Gaps', graph: 'quick' });
+    const run = engine.open(run_id);
+    run.submit(analytical({ highGap: true }));
+    run.respondToGate('R2a#1', 'proceed', 'cli', { justification: 'We accept not knowing it' });
+    const withGap = (description: string) => ({ ...critical(), summary: description, gaps_or_assumptions: { gaps: [{ description, impact_if_unfilled: 'high' }] } });
+    const same = run.submit(withGap('Churn of the target segment is missing'));
+    expect(same.open_gates).toHaveLength(0);
+    expect(same.unmet_requirements).toHaveLength(0);
+    const other = run.submit(withGap('Legal opinion on the new contract terms'));
+    expect(other.open_gates.map((g) => g.rule)).toEqual(['R2']);
+    expect(other.unmet_requirements.map((r) => r.rule)).toEqual(['R2']);
+  });
+});
+
+describe('framing and follow-up', () => {
+  const framing = { criteria: [{ id: 'value', name: 'Value', weight: 3 }, { id: 'risk', name: 'Risk', weight: 1 }], options: [{ id: 'launch', title: 'Launch' }], reversibility: 'reversible' as const, stakes: 'low' as const };
+  const scores = (launch: number, wait: number) => [{ option_id: 'launch', scores: { value: launch, risk: 5 } }, { option_id: 'status-quo', scores: { value: wait, risk: 5 } }];
+
+  it('chooses the path from reversibility and stakes, and always compares with doing nothing', async () => {
+    const engine = new Engine(tmpDir());
+    const light = await engine.start({ problem: 'Small', framing });
+    expect(light.plan.graph).toBe('quick');
+    expect(light.framing!.options.map((o) => o.id)).toEqual(['launch', 'status-quo']);
+    expect(light.framing!.criteria[0].weight).toBe(0.75);
+    expect((await engine.start({ problem: 'Big', framing: { ...framing, reversibility: 'irreversible' } })).plan.graph).toBe('full');
+    await expect(engine.start({ problem: 'x', framing: { ...framing, criteria: [framing.criteria[0]] } })).rejects.toThrow(/two criteria/);
+  });
+
+  it('R9: the quick path on an irreversible decision needs a human answer', async () => {
+    const engine = new Engine(tmpDir());
+    const s = await engine.start({ problem: 'Big', graph: 'quick', framing: { ...framing, reversibility: 'irreversible' } });
+    expect(s.open_gates.map((g) => g.id)).toEqual(['R9#1']);
+    const run = engine.open(s.run_id);
+    run.respondToGate('R9#1', 'proceed', 'cli');
+    expect(run.gates().filter((g) => g.status === 'open')).toHaveLength(0);
+  });
+
+  it('computes the totals and asks for a reason when the choice is not the best option', async () => {
+    const engine = new Engine(tmpDir());
+    const { run_id } = await engine.start({ problem: 'Small', framing });
+    const run = engine.open(run_id);
+    for (const e of [analytical(), critical(), optimizer()]) run.submit(e);
+    expect((await run.synthesize(synthesis())).reasons.join(' ')).toMatch(/option_comparison is missing/);
+    const decision = { statement: 'Launch', type: 'go', option_id: 'launch' };
+    expect((await run.synthesize(synthesis({ main: { decision, option_comparison: scores(4, 8).slice(0, 1) } }))).reasons.join(' ')).toMatch(/does not score status-quo/);
+    expect((await run.synthesize(synthesis({ main: { decision, option_comparison: scores(4, 8) } }))).reasons.join(' ')).toMatch(/why_not_top/);
+    const ok = await run.synthesize(synthesis({ main: { decision, option_comparison: scores(8, 4) } }));
+    expect(ok.accepted, ok.reasons.join('; ')).toBe(true);
+    expect(ok.option_totals).toEqual([{ option_id: 'launch', total: 7.25 }, { option_id: 'status-quo', total: 4.25 }]);
+    expect(ok.caps!.join(' ')).not.toMatch(/criteria and options were not fixed/);
+  });
+
+  it('refuses a synthesis without stop signals or with a review date already past, and lists the predictions due', async () => {
+    const engine = new Engine(tmpDir());
+    const { run_id } = await engine.start({ problem: 'Follow-up', graph: 'quick' });
+    const run = engine.open(run_id);
+    for (const e of [analytical(), critical({ severity: 9 }), optimizer(), predictive()]) run.submit(e);
+    const tripwires = [{ signal: 's', threshold: 't', action: 'a' }];
+    expect((await run.synthesize(synthesis({ main: { follow_up: { owner: 'Ada', review_date: '2099-01-01', tripwires: [] } } }))).reasons.join(' ')).toMatch(/tripwires/);
+    const past = synthesis({ main: { follow_up: { owner: 'Ada', review_date: '2026-02-01', tripwires } } });
+    expect((await run.synthesize(past)).reasons.join(' ')).toMatch(/not in the future/);
+    expect((await run.synthesize(past, { asOf: '2026-01-01' })).accepted).toBe(true);
+    const due = engine.memory.due();
+    expect(due.length).toBe(3);
+    expect(due[0].resolve_by).toBe('2026-02-01');
+    engine.memory.recordOutcome(due[0].decision_id, due[0].prediction_id, 1);
+    expect(engine.memory.due()).toHaveLength(2);
   });
 });
 

@@ -144,6 +144,8 @@ Conforms to `/schemas/critical-validator.schema.json`. Main_output:
 }
 ```
 
+The engine recomputes `severity` as probability × impact, derives `severity_level` from it and raises `overall_risk_level` to the worst single risk when it is lower. You may set the overall level higher, never lower.
+
 ## Cognitive Bias Checklist (to actively scan for)
 
 - **Confirmation bias** — Is the analysis seeking only confirming evidence?
@@ -161,7 +163,7 @@ Playbooks may add domain-specific biases to this checklist.
 
 ## Predictions for Calibration (3.0)
 
-For every risk with severity ≥ 10 and for every premortem scenario, add an entry to the envelope `predictions` array: the statement is the risk materialising within the decision horizon, the probability is your own estimate between 0 and 1 (not the 1-5 score), and `source_ref` is the risk or premortem id. These predictions are scored against real outcomes and determine how much your future severity scores are trusted.
+For every risk with severity ≥ 10 and for every premortem scenario, add an entry to the envelope `predictions` array: the statement is the risk materialising within the decision horizon, the probability is your own estimate between 0 and 1 (not the 1-5 score), `resolve_by` is the date (YYYY-MM-DD) on which it can be checked, and `source_ref` is the risk or premortem id. These predictions are scored against real outcomes and determine how much your future severity scores are trusted.
 
 Write probabilities you would be willing to be scored on. Overconfident or uniformly cautious estimates both lower your calibration score.
 

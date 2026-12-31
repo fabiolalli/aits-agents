@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { buildDirectory } from './directory.ts';
 import YAML from 'yaml';
 import { ENGINE_VERSION, getSpec, loadConfig, parseFrontmatter, type AitsConfig, type Tier } from '@fabiolalli/aits-core';
 
@@ -68,10 +69,10 @@ function envelopeBlock(agentId: string, withPredictions: boolean): string {
     main_output: Object.fromEntries(mainRequired.map((k) => [k, '<see the shape below>'])),
     hitl_flags: [],
     gaps_or_assumptions: {
-      gaps: [{ description: '<what is missing>', impact_if_unfilled: 'high|medium|low', how_to_fill: '<how to get it>' }],
+      gaps: [{ description: '<what is missing>', impact_if_unfilled: 'high|medium|low', would_change_decision: true, decision_impact: '<which answer would change the choice, or why none would>', how_to_fill: '<how to get it>' }],
       assumptions: [{ statement: '<what you assumed>', testable: true, risk_if_wrong: '<consequence>' }],
     },
-    ...(withPredictions ? { predictions: [{ id: 'p1', statement: '<event that can be checked later>', probability: 0.3, resolve_by: '<ISO date>', source_ref: '<risk, premortem or scenario id>' }] } : {}),
+    ...(withPredictions ? { predictions: [{ id: 'p1', statement: '<event that can be checked later>', probability: 0.3, resolve_by: '<YYYY-MM-DD>', source_ref: '<risk, premortem or scenario id>' }] } : {}),
   };
   const lead =
     agentId === 'meta-orchestrator'
@@ -89,6 +90,8 @@ function withEnvelope(agentId: string, body: string): string {
   if (agentId === 'memory') return body;
   return body.replace(/^## Output Contract\s*\n/m, (h) => `${h}\n${envelopeBlock(agentId, /^## Predictions for Calibration/m.test(body))}\n`);
 }
+
+export const envelopeText = withEnvelope;
 
 /** Plugin commands are namespaced by Claude Code as /aits:<id>. */
 const pluginCommandNames = (text: string) => text.replace(/\/aits-(full|quick|diverge|board)\b/g, '/aits:$1');
@@ -253,7 +256,8 @@ Copy it into your notes and tick it as you go.
 
 \`\`\`
 - [ ] Engine found (MCP, command line or none); memory bundle imported if the user gave one
-- [ ] Run started; playbook and HITL mode told to the user
+- [ ] Criteria, options, reversibility and stakes fixed with the user; run started; path and HITL mode told to the user
+- [ ] Outcomes asked for the past predictions the engine reports as due
 - [ ] Every wave run, every envelope submitted, every schema error fixed once
 - [ ] Every gate shown to the human and answered with their own words
 - [ ] Synthesis accepted by the engine, confidence reported as computed
@@ -262,12 +266,12 @@ Copy it into your notes and tick it as you go.
 
 ## Protocol
 
-1. **Start** the run with the problem in the user's words, the playbook graph and the HITL mode (\`supervised\` for important or irreversible decisions, \`autonomous\` for quick ones, \`review\` for exploration). The engine returns the plan in waves, matching archetypes and similar past decisions: tell the user which playbook and why.
+1. **Frame, then start.** From the problem alone, before listing options, write two to six criteria with their weights; then the options known so far, how reversible the choice is and what is at stake. Confirm them with the user and pass them as \`framing\` (command line: \`--framing <file.json>\`). The engine adds doing nothing to the options and, if you give no graph, chooses \`quick\` or \`full\`. Start the run with the problem in the user's words, the playbook graph and the HITL mode (\`supervised\` for important or irreversible decisions, \`autonomous\` for quick ones, \`review\` for exploration). The engine returns the plan in waves, matching archetypes and similar past decisions: tell the user which playbook and why.
 2. **Run the perspectives wave by wave.** For each agent read its specification in \`agents/<id>.md\`: its Output Contract opens with the exact envelope to return. Do not read \`schemas/<id>.schema.json\` beforehand: the engine validates every envelope and lists the exact errors, so open a schema only to resolve an error it reported. Keep perspectives separate: never mix critique and optimism, or generation and evaluation, in the same output. If your runtime can invoke sub-agents, give each perspective its own sub-agent.
-3. **Submit every envelope** to the engine unchanged. Fill \`provenance\` (runtime, model family, model, tier, run index) only from configuration you know, never by guessing. On a schema error, redo the agent once with the engine's error list.
+3. **Submit every envelope** to the engine unchanged. The engine recomputes severities, risk levels and expected values: when it reports corrections, use its figures from then on. Fill \`provenance\` (runtime, model family, model, tier, run index) only from configuration you know, never by guessing. On a schema error, redo the agent once with the engine's error list.
 4. **Multiple runs**: Critical-Validator, Predictive-Strategic and Foresight run several times independently when the engine plan says so. Submit each run, read the aggregation and report its minority positions. Runs never debate each other.
 5. **Gates**: when the engine opens a gate, stop, show the user the gate and the reason, and wait. Pass their decision and their own words to the engine. You never answer a gate for them.
-6. **Synthesis**: submit the Meta-Orchestrator envelope. If the engine refuses it, report why and resolve the reasons. Present the decision with the confidence the engine computed, and say why it differs from yours if it does. If the user asks for a dashboard, follow \`templates/dashboard.md\`.
+6. **Synthesis**: submit the Meta-Orchestrator envelope, with every option scored on the criteria fixed at the start and a \`follow_up\`: owner, review date and the signals that would stop or reopen the decision. If the engine refuses it, report why and resolve the reasons. Present the decision with the confidence the engine computed, and say why it differs from yours if it does. If the user asks for a dashboard, follow \`templates/dashboard.md\`.
 
 ## Where the memory lives
 
@@ -297,6 +301,9 @@ Declared in \`rules.yaml\` and checked by the engine:
 - R6 An ethical red line requires a human decision.
 - R7 A second schema failure of the same agent requires a human decision.
 - R8 Any agent can raise a blocking gate through \`hitl_flags\`.
+- R9 Taking the quick path for an irreversible or high-stakes decision requires a human decision.
+
+A high-impact gap opens a gate only if some plausible answer would change the choice, and one human answer covers the same gap when later outputs report it again.
 
 ## Playbook graphs
 
@@ -347,6 +354,11 @@ export function build(target: string, out: string, configPath?: string) {
   const built: string[] = [];
   if (target === 'claude-code' || target === 'all') built.push(buildClaudeCode(out, config));
   if (target === 'agent-skills' || target === 'all') built.push(buildAgentSkills(out));
-  if (!built.length) throw new Error(`unknown target ${target}: use claude-code, agent-skills or all`);
+  if (target === 'directory' || target === 'all') {
+    // License and icon come from the repository; elsewhere the edition is built without them.
+    const asset = (f: string) => (fs.existsSync(f) ? path.resolve(f) : undefined);
+    built.push(buildDirectory(out, { license: asset('LICENSE'), icon: asset('assets/icon.png') }));
+  }
+  if (!built.length) throw new Error(`unknown target ${target}: use claude-code, agent-skills, directory or all`);
   return built;
 }

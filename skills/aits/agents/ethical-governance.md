@@ -117,6 +117,8 @@ Return **only** this JSON object as your final message, with no text before or a
       {
         "description": "<what is missing>",
         "impact_if_unfilled": "high|medium|low",
+        "would_change_decision": true,
+        "decision_impact": "<which answer would change the choice, or why none would>",
         "how_to_fill": "<how to get it>"
       }
     ],

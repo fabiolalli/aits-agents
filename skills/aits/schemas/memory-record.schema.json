@@ -366,6 +366,53 @@
           }
         }
       }
+    },
+    "follow_up": {
+      "type": "object",
+      "required": [
+        "owner",
+        "review_date",
+        "tripwires"
+      ],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "review_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "tripwires": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "signal",
+              "threshold",
+              "action"
+            ],
+            "properties": {
+              "signal": {
+                "type": "string",
+                "minLength": 1
+              },
+              "threshold": {
+                "type": "string",
+                "minLength": 1
+              },
+              "action": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "framing": {
+      "type": "object"
     }
   }
 }

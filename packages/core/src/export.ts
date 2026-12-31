@@ -109,7 +109,7 @@ export function markdownReport(run: Run, publicKeys: Record<string, string> = {}
   const entries = run.entries();
   const verification = verifyLog(entries, publicKeys);
   const synth = entries.find((e) => e.type === 'synthesis_accepted')?.data as
-    | { envelope: { main_output: { decision?: { statement?: string; type?: string; conditions?: string[] }; integrated_synthesis?: string } }; engine_confidence: string; declared_confidence: string; caps: string[] }
+    | { envelope: { main_output: { decision?: { statement?: string; type?: string; conditions?: string[]; option_id?: string; why_not_top?: string }; integrated_synthesis?: string; follow_up?: { owner: string; review_date: string; tripwires: { signal: string; threshold: string; action: string }[] } } }; engine_confidence: string; declared_confidence: string; caps: string[]; option_totals?: { option_id: string; total: number }[] }
     | undefined;
   const acks = run.acks();
   const lines: string[] = [];
@@ -127,14 +127,32 @@ export function markdownReport(run: Run, publicKeys: Record<string, string> = {}
     lines.push('## Decision', '', synth.envelope.main_output.decision?.statement ?? '', '');
     for (const c of synth.envelope.main_output.decision?.conditions ?? []) lines.push(`- Condition: ${c}`);
     if (synth.envelope.main_output.integrated_synthesis) lines.push('', synth.envelope.main_output.integrated_synthesis, '');
+    const framing = run.start().framing;
+    if (framing && synth.option_totals) {
+      lines.push('### Options against the criteria fixed at the start', '', `Reversibility: ${framing.reversibility}. Stakes: ${framing.stakes}. Weights: ${framing.criteria.map((c) => `${c.name} ${Math.round(c.weight * 100)}%`).join(', ')}.`, '', '| Option | Weighted total (0-10) |', '| --- | --- |');
+      for (const t of synth.option_totals) lines.push(`| ${framing.options.find((o) => o.id === t.option_id)?.title ?? t.option_id}${t.option_id === synth.envelope.main_output.decision?.option_id ? ' (chosen)' : ''} | ${t.total} |`);
+      if (synth.envelope.main_output.decision?.why_not_top) lines.push('', `Why not the highest total: ${synth.envelope.main_output.decision.why_not_top}`);
+      lines.push('');
+    }
+    const follow = synth.envelope.main_output.follow_up;
+    if (follow) {
+      lines.push('### Follow-up', '', `Owner: ${follow.owner}. Review on ${follow.review_date}.`, '', '| Signal | Threshold | Action |', '| --- | --- | --- |');
+      for (const t of follow.tripwires) lines.push(`| ${t.signal} | ${t.threshold} | ${t.action} |`);
+      lines.push('');
+    }
     lines.push('### Why the engine set this confidence', '', ...synth.caps.map((c) => `- ${c}`), '');
   }
   lines.push('## Agent outputs', '', '| Log # | Agent | Status | Confidence | Model family |', '| --- | --- | --- | --- | --- |');
   for (const x of s.submitted) lines.push(`| ${x.seq} | ${x.agent} | ${x.status} | ${x.confidence ?? ''} | ${x.family ?? 'not declared'} |`);
+  const corrected = entries.filter((e) => e.type === 'envelope').map((e) => ({ seq: e.seq, d: e.data as { agent: string; corrections?: { path: string; declared: unknown; computed: unknown }[] } })).filter((x) => x.d.corrections?.length);
+  if (corrected.length) {
+    lines.push('', '### Figures recomputed by the engine', '', '| Log # | Agent | Figure | Declared | Computed |', '| --- | --- | --- | --- | --- |');
+    for (const { seq, d } of corrected) for (const c of d.corrections!) lines.push(`| ${seq} | ${d.agent} | ${c.path.replace('main_output.', '')} | ${JSON.stringify(c.declared)} | ${JSON.stringify(c.computed)} |`);
+  }
   lines.push('', '## Diversity', '');
   lines.push(`- Families that produced outputs: ${s.diversity.families.join(', ') || 'none declared'}`);
   lines.push(`- Families available in the configuration: ${s.diversity.families_available.join(', ') || 'none configured'}`);
-  lines.push(`- Monoculture: ${s.diversity.monoculture ? 'yes' : 'no'}${s.diversity.verified ? '' : ' (provenance missing on some outputs, diversity unverified)'}`);
+  lines.push(`- Monoculture: ${s.diversity.monoculture ? 'yes' : 'no'}${s.diversity.declared ? ' (as declared by the runtime, not verified)' : ' (provenance missing on some outputs, diversity unknown)'}`);
   for (const [agent, m] of Object.entries(s.diversity.multi_run)) lines.push(`- ${agent}: ${m.runs} independent run(s), policy asks for ${m.required}${m.runs < m.required ? ' (below policy: minority positions may be missing)' : ''}`);
   const multi = Object.keys(s.diversity.multi_run);
   for (const agent of multi) {

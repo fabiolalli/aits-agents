@@ -8,5 +8,7 @@ export * from './graph.ts';
 export * from './config.ts';
 export * from './memory.ts';
 export * from './calibration.ts';
+export * from './derive.ts';
+export * from './framing.ts';
 export * from './run.ts';
 export * from './export.ts';

@@ -45,6 +45,12 @@ validation:
   # Rule R7: failures of the same agent before a mandatory gate opens.
   max_failures_per_agent: 2
 
+derivation:
+  # Figures the engine recomputes instead of trusting: severity = probability x impact, and its level.
+  severity_levels: { medium: 5, high: 10, critical: 15 }
+  # Rounding allowed on the sum of the probabilities of alternative scenarios.
+  probability_tolerance: 0.01
+
 calibration:
   # Resolved predictions needed before the engine adjusts confidence.
   min_resolved_for_adjustment: 20
@@ -55,3 +61,5 @@ confidence:
   # Caps applied by the engine, regardless of what the synthesis declares.
   cap_on_human_override: medium
   cap_on_unresolved_advisory: high
+  # Criteria, options, reversibility and stakes were not fixed before the agents ran.
+  cap_without_framing: medium

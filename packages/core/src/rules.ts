@@ -50,6 +50,49 @@ function agentMatches(sel: Selector, agent: string): boolean {
   return true;
 }
 
+/** Items of the array at `path` with every field of `value` and not every field of `unless`. */
+export function matchingItems(sel: Selector, envelope: unknown): Record<string, unknown>[] {
+  const has = (item: Record<string, unknown>, want: Record<string, unknown>) => Object.entries(want).every(([k, v]) => item[k] === v);
+  return getPathValues(envelope, sel.path)
+    .flatMap((v) => (Array.isArray(v) ? v : []))
+    .filter((i): i is Record<string, unknown> => !!i && typeof i === 'object')
+    .filter((i) => has(i, (sel.value ?? {}) as Record<string, unknown>) && !(sel.unless && has(i, sel.unless)));
+}
+
+const gapTokens = (s: string) => new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 2));
+/** Two descriptions of one gap. Strict on purpose: when in doubt the gate is asked again. */
+export function sameGap(a: string, b: string): boolean {
+  if (a.trim().toLowerCase() === b.trim().toLowerCase()) return true;
+  const ta = gapTokens(a), tb = gapTokens(b);
+  if (Math.min(ta.size, tb.size) < 3) return false;
+  let inter = 0;
+  for (const t of ta) if (tb.has(t)) inter++;
+  // A figure that appears on one side only may well be a different gap.
+  const numbers = (s: Set<string>) => [...s].filter((t) => /\d/.test(t)).sort().join();
+  return numbers(ta) === numbers(tb) && inter / Math.max(ta.size, tb.size) >= 0.6;
+}
+
+const gapsOf = (rule: RuleSpec, e: RecordedEnvelope): string[] =>
+  (rule.when.any ?? []).filter((s) => s.op === 'any_item' && agentMatches(s, e.agent)).flatMap((s) => matchingItems(s, e.envelope)).map((i) => String(i.description ?? ''));
+
+/** Drops the outputs whose gaps the human has all accepted already, on this rule or on a related one. */
+function withoutAcceptedGaps(spec: Spec, rule: RuleSpec, seqs: number[], envelopes: RecordedEnvelope[], acks: GateAck[]): number[] {
+  if (!rule.covers_same_gap_as) return seqs;
+  const related = spec.rules.filter((r) => r.id === rule.id || rule.covers_same_gap_as!.includes(r.id));
+  const answers = acks.filter((a) => a.decision !== 'abort' && related.some((r) => r.id === a.rule));
+  if (!answers.length) return seqs;
+  return seqs.filter((seq) => {
+    const e = envelopes.find((x) => x.seq === seq)!;
+    const accepted = answers
+      .filter((a) => a.seq < seq)
+      .flatMap((a) => {
+        const r = related.find((x) => x.id === a.rule)!;
+        return ruleTriggers(r, envelopes.filter((x) => x.seq < a.seq)).seqs.flatMap((s) => gapsOf(r, envelopes.find((x) => x.seq === s)!));
+      });
+    return !gapsOf(rule, e).every((g) => accepted.some((k) => sameGap(k, g)));
+  });
+}
+
 export function selectorMatches(sel: Selector, agent: string, envelope: unknown): boolean {
   if (!agentMatches(sel, agent)) return false;
   const values = getPathValues(envelope, sel.path);
@@ -68,6 +111,8 @@ export function selectorMatches(sel: Selector, agent: string, envelope: unknown)
       return values.some((v) => typeof v === 'number' && v <= (sel.value as number));
     case 'count_gte':
       return values.some((v) => Array.isArray(v) && v.length >= (sel.value as number));
+    case 'any_item':
+      return matchingItems(sel, envelope).length > 0;
     default:
       return false;
   }
@@ -98,12 +143,14 @@ export function rejectingRules(spec: Spec, agent: string, envelope: unknown): Ru
   return spec.rules.filter((r) => r.reject && (r.when.any ?? []).some((s) => selectorMatches(s, agent, envelope)));
 }
 
-export function computeGates(spec: Spec, envelopes: RecordedEnvelope[], acks: GateAck[]): GateState[] {
+/** `shallow` is true when a decision framed as irreversible or high-stakes was started on the quick path (R9). */
+export function computeGates(spec: Spec, envelopes: RecordedEnvelope[], acks: GateAck[], shallow = false): GateState[] {
   const gates: GateState[] = [];
+  if (shallow) gates.push(...episodes('R9', 'Quick path chosen for an irreversible or high-stakes decision', 'blocking', [0], ['meta-orchestrator'], acks));
   const rulesWithGates = spec.rules.filter((r) => r.gate);
   for (const rule of rulesWithGates) {
     const { seqs, agents } = ruleTriggers(rule, envelopes);
-    gates.push(...episodes(rule.id, rule.title, rule.gate!, seqs, agents, acks));
+    gates.push(...episodes(rule.id, rule.title, rule.gate!, withoutAcceptedGaps(spec, rule, seqs, envelopes, acks), agents, acks));
   }
   // R7: schema validation failures, built into the engine.
   const max = spec.policies.validation.max_failures_per_agent;
@@ -151,7 +198,7 @@ function episodes(rule: string, title: string, severity: 'blocking' | 'advisory'
 export function computeRequirements(spec: Spec, envelopes: RecordedEnvelope[], acks: GateAck[]): RequirementState[] {
   const out: RequirementState[] = [];
   for (const rule of spec.rules.filter((r) => r.require)) {
-    const { seqs } = ruleTriggers(rule, envelopes);
+    const seqs = withoutAcceptedGaps(spec, rule, ruleTriggers(rule, envelopes).seqs, envelopes, acks);
     if (seqs.length === 0) continue;
     const trigger = Math.max(...seqs);
     const req = rule.require!;

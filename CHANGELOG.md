@@ -4,6 +4,38 @@ All notable changes to the AITS repository are documented here.
 
 ---
 
+## [3.1.0] — Unreleased
+
+The engine stops trusting arithmetic, decisions are framed before they are analysed and followed up after they are taken, and a text-only edition can be submitted to public plugin directories.
+
+### Added
+
+- **Framing** (`framing` in `aits_start_run`, `--framing <file>` on the command line): criteria with weights, options, reversibility and stakes, fixed before any agent runs. Doing nothing is always an option. Without a playbook, reversibility and stakes choose `quick` or `full`. The synthesis scores every option on those criteria, the engine computes the totals, and choosing an option that is not the highest needs a reason.
+- **Rule R9**: the quick path on an irreversible or high-stakes decision needs a human answer.
+- **Follow-up**: the synthesis must name an owner, a future review date and at least one tripwire. `aits due` and the MCP tool `aits_due` list past predictions that have reached their date; a new run mentions them.
+- **`would_change_decision`** on gaps: a high-impact gap that no plausible answer would make relevant to the choice is recorded, with the reason, and opens no gate.
+- **Eval against a plain model**: `runs/<label>/answer.json`, a neutral `eval/baseline-prompt.md`, `truth.right_decision`, and averages by label over the real cases every label covers.
+- **Directory edition** (`directory/aits-decisions`, `aits build --target directory`): the method as text only, without hooks, server or scripts, with `scripts/check-directory.mjs` in CI.
+
+### Changed
+
+- **Recomputed figures.** Severity, severity level, overall risk level (raised, never lowered) and expected values are computed by the engine, and the rules read the computed values. The log keeps the declared ones and the report lists the differences.
+- **One answer per gap.** After a human accepts a gap, later outputs reporting the same one reopen neither R2 nor R2a. The match is strict: when in doubt the gate is asked again.
+- Without framing the confidence is capped at medium.
+- Model diversity is reported as declared, not verified: the engine records the family it is told and cannot check it. `diversity.verified` is now `diversity.declared`.
+
+### Fixed
+
+- A risk with probability 5 and impact 5 declared with severity 9 was accepted and did not trigger R3.
+- Alternative scenarios whose probabilities summed to more than 1 were accepted.
+
+### Breaking changes
+
+- A synthesis without `follow_up` is refused; `next_review` is replaced by `follow_up.review_date`.
+- `resolve_by` is mandatory on declared predictions and must be a date (YYYY-MM-DD).
+
+---
+
 ## [3.0.2] — 2026-11-14
 
 The Agent Skills package aligned with the open specification (agentskills.io) and the authoring guidance it links to, and a memory that survives sessions whose `.aits/` folder does not. The method, the rules and the envelopes are unchanged.

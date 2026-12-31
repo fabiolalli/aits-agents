@@ -7,13 +7,14 @@ const HELP = `aits ${ENGINE_VERSION} — AITS engine
 
 Runs
   aits start "<problem>" [--graph full] [--mode supervised|autonomous|review] [--tags a,b] [--include systemic]
+             [--framing <file.json>]            criteria, options, reversibility and stakes, fixed before the agents run
   aits plan <graph> [--include a,b]
   aits submit <file|-> [--run <id>]          submit an agent envelope (JSON or text containing it)
   aits status [--run <id>]
   aits gate <gate_id[,gate_id]> <proceed|provide_context|override|abort> [--run <id>] [--why "..."] [--quote "..."]
   aits skip <agent> --reason "..." [--run <id>] [--quote "..."]
   aits aggregate <agent> [--run <id>]
-  aits synthesize <file|-> [--run <id>]
+  aits synthesize <file|-> [--run <id>] [--as-of <date>]   --as-of only to replay past decisions; it is logged
   aits runs
   aits verify [--run <id>] [--file <log.jsonl>]
   aits export [--run <id>] [--out <dir>] [--otel]
@@ -21,6 +22,7 @@ Runs
 Memory and calibration
   aits recall "<query>" [-k 5]
   aits outcome <decision_id> <prediction_id> <0|1> [--note "..."]
+  aits due                                    predictions past their date, still without an outcome
   aits calibrate
   aits patterns [scan|list|approve <id>|reject <id>]
   aits memory export [--out <file>]           portable bundle of decisions, outcomes and patterns (stdout without --out)
@@ -29,7 +31,7 @@ Memory and calibration
 Tools
   aits validate <file|->
   aits keys generate
-  aits build --target claude-code|agent-skills|all [--out <dir>] [--config <aits.config.yaml>]
+  aits build --target claude-code|agent-skills|directory|all [--out <dir>] [--config <aits.config.yaml>]
   aits eval [dir]
   aits mcp                                    MCP server on stdio
   aits a2a [--port 8765]                      A2A governance-review endpoint
@@ -105,7 +107,7 @@ export async function main(argv: string[]) {
       return out(`AITS A2A endpoint on ${url} (agent card at ${url}.well-known/agent-card.json)`);
     }
     case 'start':
-      return out(await engine().start({ problem: pos.join(' '), graph: str(flags.graph), mode: str(flags.mode) as never, tags: list(flags.tags), include: list(flags.include) }));
+      return out(await engine().start({ problem: pos.join(' '), graph: str(flags.graph), mode: str(flags.mode) as never, tags: list(flags.tags), include: list(flags.include), framing: str(flags.framing) ? JSON.parse(await readInput(str(flags.framing))) : undefined }));
     case 'plan':
       return out(planGraph(engine().spec, pos[0] ?? 'full', list(flags.include) ?? []));
     case 'submit':
@@ -125,7 +127,7 @@ export async function main(argv: string[]) {
     case 'aggregate':
       return out(engine().open(runId).aggregate(pos[0]));
     case 'synthesize':
-      return out(await engine().open(runId).synthesize(await readInput(pos[0])));
+      return out(await engine().open(runId).synthesize(await readInput(pos[0]), { asOf: str(flags['as-of']) }));
     case 'runs': {
       const e = engine();
       return out(e.listRuns().map((id) => ({ id, state: e.open(id).state(), active: id === e.activeRunId() })));
@@ -156,6 +158,8 @@ export async function main(argv: string[]) {
       if (!decision || !prediction || (value !== '0' && value !== '1')) throw new Error('usage: aits outcome <decision_id> <prediction_id> <0|1>');
       return out(engine().memory.recordOutcome(decision, prediction, Number(value) as 0 | 1, str(flags.note)));
     }
+    case 'due':
+      return out(engine().memory.due());
     case 'calibrate': {
       const e = engine();
       return out(writeCalibration(e.memory, e.spec.policies.calibration.min_resolved_for_adjustment));

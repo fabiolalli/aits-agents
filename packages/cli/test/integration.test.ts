@@ -32,7 +32,7 @@ describe('MCP server', () => {
   it('lists the engine tools', async () => {
     const tools = (await client.listTools()).tools.map((t) => t.name);
     expect(tools).toEqual(expect.arrayContaining(['aits_start_run', 'aits_submit', 'aits_gate_respond', 'aits_synthesize', 'aits_recall', 'aits_calibration', 'aits_export', 'aits_memory_export', 'aits_memory_import']));
-    expect(tools).toHaveLength(16);
+    expect(tools).toHaveLength(17);
   });
 
   it('blocks a synthesis on a violated rule and asks the human through elicitation', async () => {
@@ -157,6 +157,7 @@ describe('CLI, hook and build', () => {
       const env = fill(envelopeSkeleton(id, true)) as Record<string, unknown>;
       env.main_output = {};
       env.timestamp = '2026-11-07T08:00:00Z';
+      for (const p of (env.predictions as { resolve_by: string }[] | undefined) ?? []) p.resolve_by = '2027-01-31';
       const errors = validateEnvelope(env).errors.filter((e) => !e.startsWith('/main_output'));
       expect(errors, id).toEqual([]);
     }
@@ -193,6 +194,12 @@ describe('CLI, hook and build', () => {
     expect(Object.keys(hooks).sort()).toEqual(['PostToolUse', 'SessionStart', 'SubagentStop']);
     expect(JSON.parse(fs.readFileSync(path.join(plugin, '.mcp.json'), 'utf8')).mcpServers.aits.args[1]).toBe('mcp');
     expect(fs.existsSync(path.join(plugin, 'server', 'aits.mjs'))).toBe(true);
+    const directory = path.join(out, 'directory', 'aits-decisions');
+    const all = (fs.readdirSync(directory, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(directory, f)).isFile());
+    expect(all.filter((f) => !/\.(md|json|yaml|png)$/.test(f) && f !== 'LICENSE')).toEqual([]);
+    expect(all).not.toContain('.mcp.json');
+    expect(all.some((f) => f.startsWith('hooks'))).toBe(false);
+    expect(fs.readFileSync(path.join(directory, 'agents', 'aits-meta-orchestrator.md'), 'utf8')).toContain('enforcement: instructions only');
     const skill = fs.readFileSync(path.join(out, 'skills', 'aits', 'SKILL.md'), 'utf8');
     expect(skill).toMatch(/^---\nname: aits\n/);
     expect(skill.split('\n').length).toBeLessThan(500);
@@ -230,5 +237,20 @@ describe('A2A', () => {
     expect(data.synthesis.accepted).toBe(false);
     expect(data.synthesis.reasons.join(' ')).toMatch(/R3/);
     server.close();
+  });
+});
+
+describe('eval', () => {
+  it('compares labels only on real cases that every label covers', async () => {
+    const { compareLabels, runEval } = await import('../src/eval.ts');
+    const dir = tmp();
+    fs.cpSync(path.resolve(__dirname, '../../../eval/cases/demo-pricing-change'), path.join(dir, 'cases', 'demo'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'cases', 'demo', 'runs', 'plain'));
+    fs.writeFileSync(path.join(dir, 'cases', 'demo', 'runs', 'plain', 'answer.json'), JSON.stringify({ decision_type: 'go', risks: [{ risk: 'Customers leave', probability: 0.4 }] }));
+    const res = await runEval(dir);
+    expect(res.rows.map((r) => [r.label, r.decision_matches, r.synthesis_accepted])).toEqual([['plain', false, null], ['v3', true, true]]);
+    expect(res.markdown).toMatch(/needs real cases/);
+    const real = res.rows.map((r) => ({ ...r, synthetic: false }));
+    expect(compareLabels([...real, { ...real[0], case: 'only-plain' }])[0]).toMatch(/1 real case/);
   });
 });

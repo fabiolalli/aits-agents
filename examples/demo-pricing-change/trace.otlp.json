@@ -12,7 +12,7 @@
           {
             "key": "service.version",
             "value": {
-              "stringValue": "3.0.0"
+              "stringValue": "3.1.0"
             }
           }
         ]
@@ -21,16 +21,16 @@
         {
           "scope": {
             "name": "aits-core",
-            "version": "3.0.0"
+            "version": "3.1.0"
           },
           "spans": [
             {
-              "traceId": "5882dfd4569ad5caed10ccc0571a373a",
-              "spanId": "e543924bbf853a06",
+              "traceId": "113b2b70e7f89f25855a6073a2108f9e",
+              "spanId": "9b9b585e0716ebd4",
               "name": "invoke_workflow aits.go-no-go",
               "kind": 1,
-              "startTimeUnixNano": "1793993813438000000",
-              "endTimeUnixNano": "1793993814845000000",
+              "startTimeUnixNano": "1798742819581000000",
+              "endTimeUnixNano": "1798742821049000000",
               "attributes": [
                 {
                   "key": "gen_ai.operation.name",
@@ -41,7 +41,7 @@
                 {
                   "key": "aits.run_id",
                   "value": {
-                    "stringValue": "2026-11-06_raise-the-price-of-the-smb-plan-from_30905c81"
+                    "stringValue": "2026-12-31_raise-the-price-of-the-smb-plan-from_d24bba8a"
                   }
                 },
                 {
@@ -65,14 +65,14 @@
                 {
                   "key": "aits.log.head",
                   "value": {
-                    "stringValue": "a31c94dba07a0a94a792e99bdc03a95beae2aa76810d48e06988cb92f36b42aa"
+                    "stringValue": "6ed9870f0cda52683c415ade772f1a03203092964165866dd1a47957d01d399a"
                   }
                 }
               ],
               "events": [
                 {
                   "name": "aits.gate_response",
-                  "timeUnixNano": "1793993814665000000",
+                  "timeUnixNano": "1798742820852000000",
                   "attributes": [
                     {
                       "key": "aits.log.seq",
@@ -83,7 +83,7 @@
                     {
                       "key": "aits.log.hash",
                       "value": {
-                        "stringValue": "aafec12e2d6112519657803f65bc05ae67a93f13f5df920e0ac4e9f15d6f0814"
+                        "stringValue": "6995d3d0be98cee15e902a8088a4bdac7501f172589744bb8d37cd9f0fc4d4fc"
                       }
                     },
                     {
@@ -114,7 +114,7 @@
                 },
                 {
                   "name": "aits.synthesis_accepted",
-                  "timeUnixNano": "1793993814843000000",
+                  "timeUnixNano": "1798742821045000000",
                   "attributes": [
                     {
                       "key": "aits.log.seq",
@@ -125,7 +125,7 @@
                     {
                       "key": "aits.log.hash",
                       "value": {
-                        "stringValue": "93ec644d5d67fddf87dd577f4e53d4b1e99c44b7d1354079943752c7e95296ac"
+                        "stringValue": "c75acb7188786d7a3642effbd8780d4d481c2956d696422fc0d25feafdb76499"
                       }
                     },
                     {
@@ -144,7 +144,7 @@
                 },
                 {
                   "name": "aits.run_closed",
-                  "timeUnixNano": "1793993814845000000",
+                  "timeUnixNano": "1798742821049000000",
                   "attributes": [
                     {
                       "key": "aits.log.seq",
@@ -155,7 +155,7 @@
                     {
                       "key": "aits.log.hash",
                       "value": {
-                        "stringValue": "a31c94dba07a0a94a792e99bdc03a95beae2aa76810d48e06988cb92f36b42aa"
+                        "stringValue": "6ed9870f0cda52683c415ade772f1a03203092964165866dd1a47957d01d399a"
                       }
                     },
                     {
@@ -172,13 +172,13 @@
               }
             },
             {
-              "traceId": "5882dfd4569ad5caed10ccc0571a373a",
-              "spanId": "187e730f62575d6e",
-              "parentSpanId": "e543924bbf853a06",
+              "traceId": "113b2b70e7f89f25855a6073a2108f9e",
+              "spanId": "d1ad4629f30cf2dc",
+              "parentSpanId": "9b9b585e0716ebd4",
               "name": "invoke_agent analytical",
               "kind": 1,
               "startTimeUnixNano": "1772442420000000000",
-              "endTimeUnixNano": "1793993813619000000",
+              "endTimeUnixNano": "1798742819766000000",
               "attributes": [
                 {
                   "key": "gen_ai.operation.name",
@@ -225,14 +225,14 @@
                 {
                   "key": "aits.log.hash",
                   "value": {
-                    "stringValue": "e8f5ef5a972f6b8498b99dd198d71672994bb9603f7bdd0825886a4395dcbd3e"
+                    "stringValue": "22f4e34f13b8cce3b3253c986913f3ea58d3c95635e65d381eb7e51d206e45b2"
                   }
                 }
               ],
               "events": [
                 {
                   "name": "gen_ai.evaluation.result",
-                  "timeUnixNano": "1793993813619000000",
+                  "timeUnixNano": "1798742819766000000",
                   "attributes": [
                     {
                       "key": "gen_ai.evaluation.name",
@@ -254,13 +254,13 @@
               }
             },
             {
-              "traceId": "5882dfd4569ad5caed10ccc0571a373a",
-              "spanId": "c3d1280064e3405a",
-              "parentSpanId": "e543924bbf853a06",
+              "traceId": "113b2b70e7f89f25855a6073a2108f9e",
+              "spanId": "ec5442973fb64150",
+              "parentSpanId": "9b9b585e0716ebd4",
               "name": "invoke_agent critical-validator",
               "kind": 1,
               "startTimeUnixNano": "1772442840000000000",
-              "endTimeUnixNano": "1793993813798000000",
+              "endTimeUnixNano": "1798742819966000000",
               "attributes": [
                 {
                   "key": "gen_ai.operation.name",
@@ -307,14 +307,14 @@
                 {
                   "key": "aits.log.hash",
                   "value": {
-                    "stringValue": "bafdab2a51b73cca596f3b53d931316614e40373b6981b2b91e236f297c01507"
+                    "stringValue": "f9a5b06345048b3af407d814c4df36a84dce2743eef7dcd542cd330656a4d859"
                   }
                 }
               ],
               "events": [
                 {
                   "name": "gen_ai.evaluation.result",
-                  "timeUnixNano": "1793993813798000000",
+                  "timeUnixNano": "1798742819966000000",
                   "attributes": [
                     {
                       "key": "gen_ai.evaluation.name",
@@ -336,13 +336,13 @@
               }
             },
             {
-              "traceId": "5882dfd4569ad5caed10ccc0571a373a",
-              "spanId": "d1ae621d06aaba9c",
-              "parentSpanId": "e543924bbf853a06",
+              "traceId": "113b2b70e7f89f25855a6073a2108f9e",
+              "spanId": "5d3f1eb12eb6a375",
+              "parentSpanId": "9b9b585e0716ebd4",
               "name": "invoke_agent critical-validator",
               "kind": 1,
               "startTimeUnixNano": "1772443260000000000",
-              "endTimeUnixNano": "1793993813976000000",
+              "endTimeUnixNano": "1798742820162000000",
               "attributes": [
                 {
                   "key": "gen_ai.operation.name",
@@ -395,14 +395,14 @@
                 {
                   "key": "aits.log.hash",
                   "value": {
-                    "stringValue": "6e0f56c934213ff422a02fe1ee270aa28b91a8ff177c53cefe0dd7f51b3bbb26"
+                    "stringValue": "c9a3bb9e1a495950bac80e6b656b03df1bbbd6b00bd4e199eef2ffc76c66c93c"
                   }
                 }
               ],
               "events": [
                 {
                   "name": "gen_ai.evaluation.result",
-                  "timeUnixNano": "1793993813976000000",
+                  "timeUnixNano": "1798742820162000000",
                   "attributes": [
                     {
                       "key": "gen_ai.evaluation.name",
@@ -424,13 +424,13 @@
               }
             },
             {
-              "traceId": "5882dfd4569ad5caed10ccc0571a373a",
-              "spanId": "79385bbef0abfcae",
-              "parentSpanId": "e543924bbf853a06",
+              "traceId": "113b2b70e7f89f25855a6073a2108f9e",
+              "spanId": "48f4042792c41ac3",
+              "parentSpanId": "9b9b585e0716ebd4",
               "name": "invoke_agent optimizer",
               "kind": 1,
               "startTimeUnixNano": "1772443680000000000",
-              "endTimeUnixNano": "1793993814158000000",
+              "endTimeUnixNano": "1798742820355000000",
               "attributes": [
                 {
                   "key": "gen_ai.operation.name",
@@ -477,14 +477,14 @@
                 {
                   "key": "aits.log.hash",
                   "value": {
-                    "stringValue": "2643185168629d79887f63a4ca76fc860d159cdf86f28596a24099fc7b696441"
+                    "stringValue": "3d3d0170ea5110286f70a4785e1ef37b28712fb8ff3091aa13a95238488cabd6"
                   }
                 }
               ],
               "events": [
                 {
                   "name": "gen_ai.evaluation.result",
-                  "timeUnixNano": "1793993814158000000",
+                  "timeUnixNano": "1798742820355000000",
                   "attributes": [
                     {
                       "key": "gen_ai.evaluation.name",
@@ -506,13 +506,13 @@
               }
             },
             {
-              "traceId": "5882dfd4569ad5caed10ccc0571a373a",
-              "spanId": "07078c88faf0ce64",
-              "parentSpanId": "e543924bbf853a06",
+              "traceId": "113b2b70e7f89f25855a6073a2108f9e",
+              "spanId": "50a9c9f3d1c30f05",
+              "parentSpanId": "9b9b585e0716ebd4",
               "name": "invoke_agent ethical-governance",
               "kind": 1,
               "startTimeUnixNano": "1772444100000000000",
-              "endTimeUnixNano": "1793993814351000000",
+              "endTimeUnixNano": "1798742820517000000",
               "attributes": [
                 {
                   "key": "gen_ai.operation.name",
@@ -559,14 +559,14 @@
                 {
                   "key": "aits.log.hash",
                   "value": {
-                    "stringValue": "ae80b51606a8533ba63cb8220590b206567f0b41e6413767bb76a6dc15fc8d5c"
+                    "stringValue": "965bc1417b8d480a0d89129249824519a6bce4609358099f4f7d63bb152e3e09"
                   }
                 }
               ],
               "events": [
                 {
                   "name": "gen_ai.evaluation.result",
-                  "timeUnixNano": "1793993814351000000",
+                  "timeUnixNano": "1798742820517000000",
                   "attributes": [
                     {
                       "key": "gen_ai.evaluation.name",
@@ -588,13 +588,13 @@
               }
             },
             {
-              "traceId": "5882dfd4569ad5caed10ccc0571a373a",
-              "spanId": "8f0cf59b0b17be52",
-              "parentSpanId": "e543924bbf853a06",
+              "traceId": "113b2b70e7f89f25855a6073a2108f9e",
+              "spanId": "ee31fcbab61356d8",
+              "parentSpanId": "9b9b585e0716ebd4",
               "name": "invoke_agent predictive-strategic",
               "kind": 1,
               "startTimeUnixNano": "1772444280000000000",
-              "endTimeUnixNano": "1793993814533000000",
+              "endTimeUnixNano": "1798742820717000000",
               "attributes": [
                 {
                   "key": "gen_ai.operation.name",
@@ -641,14 +641,14 @@
                 {
                   "key": "aits.log.hash",
                   "value": {
-                    "stringValue": "476b37b7d21052fe966de35ed067e4318bb24d206fcda3b92e1f5e72c611b20b"
+                    "stringValue": "42fae0140ac0667f7d7af0c12c702a65570e972a96fbaed50c117f9f4dfcfac9"
                   }
                 }
               ],
               "events": [
                 {
                   "name": "gen_ai.evaluation.result",
-                  "timeUnixNano": "1793993814533000000",
+                  "timeUnixNano": "1798742820717000000",
                   "attributes": [
                     {
                       "key": "gen_ai.evaluation.name",

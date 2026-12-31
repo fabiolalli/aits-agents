@@ -36,6 +36,15 @@ export function createServer(): McpServer {
         mode: z.enum(['supervised', 'autonomous', 'review']).optional(),
         tags: z.array(z.string()).optional(),
         include: z.array(z.string()).optional().describe('Optional graph nodes to include, for example systemic'),
+        framing: z
+          .object({
+            criteria: z.array(z.object({ id: z.string().optional(), name: z.string(), weight: z.number().positive(), why: z.string().optional() })).min(2).describe('What the decision is judged on, written from the problem before listing the options. Weights are normalised.'),
+            options: z.array(z.object({ id: z.string().optional(), title: z.string() })).optional().describe('Known options. Doing nothing is always added as status-quo.'),
+            reversibility: z.enum(['reversible', 'partial', 'irreversible']),
+            stakes: z.enum(['low', 'medium', 'high']),
+          })
+          .optional()
+          .describe('Fixes criteria, options, reversibility and stakes before any agent runs. Without graph, it also selects the path. Without it the engine caps the confidence.'),
       },
     },
     (args) => guard(() => engine().start(args)),
@@ -164,6 +173,8 @@ export function createServer(): McpServer {
     },
     ({ decision_id, prediction_id, outcome, note }) => guard(() => engine().memory.recordOutcome(decision_id, prediction_id, outcome, note)),
   );
+
+  server.registerTool('aits_due', { title: 'Predictions to check', description: 'Predictions of past decisions whose date has passed and whose outcome is still unknown. Ask the human what happened, then record it with aits_record_outcome.', inputSchema: {} }, () => guard(() => engine().memory.due()));
 
   server.registerTool('aits_calibration', { title: 'Calibration report', description: 'Brier score and reliability by agent, model family and tier on resolved predictions.', inputSchema: {} }, () =>
     guard(() => {

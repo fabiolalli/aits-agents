@@ -14,7 +14,8 @@
       "type": "conditional_go",
       "conditions": [
         "SMB churn below 3% at day 90"
-      ]
+      ],
+      "option_id": "raise-new"
     },
     "action_plan": [
       {
@@ -41,6 +42,48 @@
     },
     "hitl_summary": {
       "mode_used": "autonomous"
+    },
+    "option_comparison": [
+      {
+        "option_id": "raise-all",
+        "scores": {
+          "net-revenue": 7,
+          "smb-churn": 3,
+          "ease": 7
+        }
+      },
+      {
+        "option_id": "raise-new",
+        "scores": {
+          "net-revenue": 6,
+          "smb-churn": 7,
+          "ease": 5
+        }
+      },
+      {
+        "option_id": "status-quo",
+        "scores": {
+          "net-revenue": 1,
+          "smb-churn": 8,
+          "ease": 10
+        }
+      }
+    ],
+    "follow_up": {
+      "owner": "Head of Pricing",
+      "review_date": "2026-06-30",
+      "tripwires": [
+        {
+          "signal": "SMB monthly churn",
+          "threshold": "above 3% for two months in a row",
+          "action": "Stop the migration of existing customers"
+        },
+        {
+          "signal": "Competitor launches a free tier",
+          "threshold": "public announcement",
+          "action": "Reopen the decision"
+        }
+      ]
     }
   },
   "provenance": {

@@ -21,8 +21,10 @@ export interface Selector {
   agent?: string | string[];
   agent_not?: string[];
   path: string;
-  op: 'exists' | 'truthy' | 'eq' | 'in' | 'gte' | 'lte' | 'count_gte';
+  op: 'exists' | 'truthy' | 'eq' | 'in' | 'gte' | 'lte' | 'count_gte' | 'any_item';
   value?: unknown;
+  /** With any_item: an item that matches all of these fields does not count. */
+  unless?: Record<string, unknown>;
 }
 
 export interface RuleSpec {
@@ -31,6 +33,8 @@ export interface RuleSpec {
   when: { any?: Selector[]; all?: Selector[] };
   reject?: boolean;
   gate?: 'blocking' | 'advisory';
+  /** A human answer on one of these rules also covers the same gap when a later output reports it again. */
+  covers_same_gap_as?: string[];
   require?: { agents: string[]; mode?: 'any' | 'all'; where?: Selector };
 }
 
@@ -69,8 +73,9 @@ export interface Policies {
     monoculture_confidence_cap: 'high' | 'medium' | 'low';
   };
   validation: { max_failures_per_agent: number };
+  derivation: { severity_levels: { medium: number; high: number; critical: number }; probability_tolerance: number };
   calibration: { min_resolved_for_adjustment: number; probability_score_map: Record<string, number> };
-  confidence: { cap_on_human_override: 'high' | 'medium' | 'low'; cap_on_unresolved_advisory: 'high' | 'medium' | 'low' };
+  confidence: { cap_on_human_override: 'high' | 'medium' | 'low'; cap_on_unresolved_advisory: 'high' | 'medium' | 'low'; cap_without_framing: 'high' | 'medium' | 'low' };
 }
 
 export interface Spec {

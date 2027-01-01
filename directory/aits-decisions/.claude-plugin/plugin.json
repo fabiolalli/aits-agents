@@ -9,6 +9,9 @@
   },
   "homepage": "https://aits.fabiolalli.com",
   "repository": "https://github.com/fabiolalli/aits-agents",
+  "privacyPolicyUrl": "https://github.com/fabiolalli/aits-agents/blob/main/directory/aits-decisions/PRIVACY.md",
+  "supportUrl": "https://github.com/fabiolalli/aits-agents/issues",
+  "documentationUrl": "https://github.com/fabiolalli/aits-agents/blob/main/directory/aits-decisions/README.md",
   "license": "MIT",
   "keywords": [
     "decision-making",

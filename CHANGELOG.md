@@ -9,6 +9,7 @@ All notable changes to the AITS repository are documented here.
 ### Added
 
 - **Directory edition**: a privacy page for the plugin (`PRIVACY.md`), with privacy, support and documentation links in its manifest.
+- **AITS Decisions in Claude's plugin directory**: the directory edition is listed there since 2027-01-01. The README links to it and explains how it differs from the editions with the engine.
 
 ## [3.1.0] — 2027-01-01
 

@@ -2,6 +2,8 @@
 
 **Version 3.1.0** · by [Fabio Lalli](https://github.com/fabiolalli) · Website: [aits.fabiolalli.com](https://aits.fabiolalli.com/en) (English and Italian: docs, install guide and an [interactive demo](https://aits.fabiolalli.com/en/demo))
 
+**[Add AITS Decisions to Claude](https://claude.ai/customize/plugins/id/62a90706-e446-46c8-be21-4f48530ed970%40anthropic-plugin-directory?via=directory)**: the text-only edition, listed in Claude's plugin directory. For the engine that enforces the rules, see [Installation](#installation).
+
 A decision-making framework evolved from Edward de Bono's *Six Thinking Hats* (1985) into a multi-agent operating system for decisions: separate cognitive perspectives, formal rules, human gates, memory, and a deterministic engine that enforces all of it whatever model or runtime you use.
 
 ---
@@ -109,7 +111,7 @@ packages/core/        aits-core: the engine (validator, rules and gates, log, me
 packages/cli/         aits CLI, aits-mcp server, runtime hooks, A2A endpoint, adapter builder, eval harness
 plugins/aits/         Claude Code adapter (generated from spec/)
 skills/aits/          Agent Skills adapter with the engine as scripts/aits.mjs (generated from spec/)
-directory/            text-only edition for plugin directories (generated from spec/)
+directory/            text-only edition, listed in Claude's plugin directory (generated from spec/)
 aits.config.yaml      yours: which model serves each tier, memory embedder, signing key
 ```
 
@@ -119,7 +121,29 @@ The model produces, the engine validates. Adapters change per runtime; spec and 
 
 ## Installation
 
-The engine needs Node.js 20 or later. Nothing else is installed: the engine ships as a single file inside each adapter.
+There are two editions. **AITS Decisions**, in Claude's plugin directory, is the method as text and needs nothing installed. The editions **with the engine** need Node.js 20 or later and nothing else: the engine ships as a single file inside each adapter.
+
+| | AITS Decisions | With the engine |
+|---|---|---|
+| Where | Claude's plugin directory | Claude Code marketplace, Agent Skills, MCP, command line |
+| Rules and gates | Instructions the model follows | Checked by a program |
+| Hash-chained log, computed confidence, calibration | No | Yes |
+| Requirements | A Claude account | Node.js 20 or later |
+
+### Claude plugin directory
+
+Open [AITS Decisions in Claude](https://claude.ai/customize/plugins/id/62a90706-e446-46c8-be21-4f48530ed970%40anthropic-plugin-directory?via=directory) and add it to your account. It works in the Claude apps, in Cowork and in Claude Code, with these commands:
+
+```
+/aits-decisions:full    Should we move customer support to an AI agent?
+/aits-decisions:quick   Do we approve this marketing budget reallocation?
+/aits-decisions:diverge We are stuck between hiring and outsourcing. What else is possible?
+/aits-decisions:board
+```
+
+It writes its analyses to the `.aits/` folder of your project and sends nothing by itself; some agents can use web search if your settings allow it ([privacy](./directory/aits-decisions/PRIVACY.md)).
+
+The source is in `directory/aits-decisions`: no hooks, no server, no scripts, and its synthesis says that no program enforced the rules. The folder is generated with `aits build --target directory` and checked by `scripts/check-directory.mjs`.
 
 ### Claude Code (plugin marketplace)
 
@@ -138,10 +162,6 @@ To update an existing install:
 ```
 
 Then restart Claude Code so the new hooks and MCP server are loaded.
-
-### Text-only edition for plugin directories
-
-`directory/aits-decisions` is the same method without the engine: no hooks, no server, no scripts, for directories that accept only text from publishers they have not verified. Its rules are instructions the model follows, not checks a program enforces, and its synthesis says so. Use the plugin above when you need enforcement, the hash-chained log and calibration. The folder is generated with `aits build --target directory` and checked by `scripts/check-directory.mjs`.
 
 ### Any runtime that reads Agent Skills
 

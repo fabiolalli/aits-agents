@@ -325,7 +325,7 @@ MIT. See [`LICENSE`](./LICENSE).
 ## Links
 
 - **Website**: [aits.fabiolalli.com](https://aits.fabiolalli.com/en) · [versione italiana](https://aits.fabiolalli.com) · [demo](https://aits.fabiolalli.com/en/demo)
-- **Release notes**: [v3.0.1](https://github.com/fabiolalli/aits-agents/releases/tag/v3.0.1) · [CHANGELOG](./CHANGELOG.md)
+- **Release notes**: [v3.1.0](https://github.com/fabiolalli/aits-agents/releases/tag/v3.1.0) · [CHANGELOG](./CHANGELOG.md)
 - **The story of the project** (Italian): [AITS 3.0.1: come un libro sui sei cappelli è diventato un motore per decidere con l'AI](https://fabiolalli.com/2026/11/07/aits-3-0-1-come-un-libro-sui-sei-cappelli-e-diventato-un-motore-per-decidere-con-lai/)
 - **Author**: [Fabio Lalli](https://www.fabiolalli.com) · [GitHub](https://github.com/fabiolalli)
 - **Origin book**: *La mente adattiva. Pensare insieme alle macchine* (Fabio Lalli, Egea, 2025), the theoretical foundation this repository implements ([about the book](https://fabiolalli.com/2025/10/03/la-mente-adattiva-pensare-insieme-alle-macchine/))

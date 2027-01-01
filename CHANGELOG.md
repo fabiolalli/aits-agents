@@ -4,7 +4,7 @@ All notable changes to the AITS repository are documented here.
 
 ---
 
-## [3.1.0] — Unreleased
+## [3.1.0] — 2027-01-01
 
 The engine stops trusting arithmetic, decisions are framed before they are analysed and followed up after they are taken, and a text-only edition can be submitted to public plugin directories.
 

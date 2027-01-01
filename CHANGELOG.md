@@ -4,6 +4,12 @@ All notable changes to the AITS repository are documented here.
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Directory edition**: a privacy page for the plugin (`PRIVACY.md`), with privacy, support and documentation links in its manifest.
+
 ## [3.1.0] — 2027-01-01
 
 The engine stops trusting arithmetic, decisions are framed before they are analysed and followed up after they are taken, and a text-only edition can be submitted to public plugin directories.

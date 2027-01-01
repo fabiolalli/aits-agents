@@ -29,4 +29,4 @@ This plugin is made of text files only: no hooks, no server, no scripts. It writ
 
 The rules are instructions followed by the model, not a program that enforces them. If you need enforcement, a tamper-evident log and measured calibration, use the edition with the deterministic engine from the [project repository](https://github.com/fabiolalli/aits-agents). AITS supports a decision and does not replace legal, financial or medical advice.
 
-Website: [aits.fabiolalli.com](https://aits.fabiolalli.com). License: MIT.
+Website: [aits.fabiolalli.com](https://aits.fabiolalli.com). [Privacy](https://github.com/fabiolalli/aits-agents/blob/main/directory/aits-decisions/PRIVACY.md). License: MIT.

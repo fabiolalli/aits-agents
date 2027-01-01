@@ -36,7 +36,7 @@ if (textBytes > 500 * 1024) problems.push(`text files are ${Math.round(textBytes
 const readmeFile = path.join(dir, 'README.md');
 const readme = (fs.existsSync(readmeFile) ? fs.readFileSync(readmeFile, 'utf8') : '').replace(/```[\s\S]*?```/g, '');
 if (readme.split(/\s+/).length < 40) problems.push('README.md: under 40 words');
-const need = ['LICENSE', '.claude-plugin/plugin.json', '.claude-plugin/icon.png'];
+const need = ['LICENSE', 'PRIVACY.md', '.claude-plugin/plugin.json', '.claude-plugin/icon.png'];
 for (const n of need) if (!fs.existsSync(path.join(dir, n))) problems.push(`${n}: missing`);
 if (!problems.some((p) => p.includes('icon'))) {
   const png = fs.readFileSync(path.join(dir, '.claude-plugin/icon.png'));

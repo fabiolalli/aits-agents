@@ -108,6 +108,8 @@ const words = (text: string) => WORDING.reduce((t, [from, to]) => t.replace(from
   .replace(/\/aits-(full|quick|diverge|board)\b/g, `/${DIRECTORY_NAME}:$1`)
   .replace(/agents\/aits-dashboard\.md/g, 'templates/dashboard.md');
 
+const FOLDER_URL = `https://github.com/fabiolalli/aits-agents/blob/main/directory/${DIRECTORY_NAME}`;
+
 const README = `# AITS Decisions
 
 AITS (Adaptive Intelligence Thinking System) helps you take a complex decision by separating the ways of looking at it. Eleven agents each do one job: facts, people, risks, value, alternatives, ethics, scenarios, systemic effects, robustness, memory, and one that runs the process. You keep the final word: at the critical points the analysis stops and asks you.
@@ -139,7 +141,32 @@ This plugin is made of text files only: no hooks, no server, no scripts. It writ
 
 The rules are instructions followed by the model, not a program that enforces them. If you need enforcement, a tamper-evident log and measured calibration, use the edition with the deterministic engine from the [project repository](https://github.com/fabiolalli/aits-agents). AITS supports a decision and does not replace legal, financial or medical advice.
 
-Website: [aits.fabiolalli.com](https://aits.fabiolalli.com). License: MIT.
+Website: [aits.fabiolalli.com](https://aits.fabiolalli.com). [Privacy](${FOLDER_URL}/PRIVACY.md). License: MIT.
+`;
+
+const PRIVACY = `# Privacy of the AITS Decisions plugin
+
+This page covers the plugin only. The website aits.fabiolalli.com and its live trial have [their own notice](https://aits.fabiolalli.com/en/privacy).
+
+## What the author receives
+
+Nothing. The plugin has no server, no account and no usage statistics. The author cannot see your decisions.
+
+## What stays on your computer
+
+The plugin writes your analyses and the memory of your decisions in the \`.aits/\` folder of the project you work in. They contain what you wrote about the decision and the answers of the agents, so they can include names and other personal data if you mention them. Nothing deletes these files automatically: they stay until you remove them. Deleting the folder deletes everything the plugin has stored.
+
+## What Claude processes
+
+The text of your decision and the files the agents read are processed by Claude, under the terms and the privacy settings of your own Claude account.
+
+## Web search
+
+Some agents can search the web or open a page, when your settings allow it. In that case the search terms or the address of the page reach the search service or the site. They can reflect the content of your decision: switch web access off if the decision is confidential.
+
+## Questions
+
+Write from [fabiolalli.com/contatti](https://fabiolalli.com/contatti/). For a problem with the plugin, [open an issue](https://github.com/fabiolalli/aits-agents/issues) without personal or confidential data, because issues are public.
 `;
 
 export function buildDirectory(outRoot: string, assets: { license?: string; icon?: string } = {}) {
@@ -179,6 +206,7 @@ export function buildDirectory(outRoot: string, assets: { license?: string; icon
   }
   for (const f of ['rules.yaml', 'aits.spec.yaml']) YAML.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
   write('README.md', README);
+  write('PRIVACY.md', PRIVACY);
   write(
     '.claude-plugin/plugin.json',
     JSON.stringify(
@@ -190,6 +218,9 @@ export function buildDirectory(outRoot: string, assets: { license?: string; icon
         author: { name: 'Fabio Lalli', url: 'https://github.com/fabiolalli' },
         homepage: 'https://aits.fabiolalli.com',
         repository: 'https://github.com/fabiolalli/aits-agents',
+        privacyPolicyUrl: `${FOLDER_URL}/PRIVACY.md`,
+        supportUrl: 'https://github.com/fabiolalli/aits-agents/issues',
+        documentationUrl: `${FOLDER_URL}/README.md`,
         license: 'MIT',
         keywords: ['decision-making', 'critical-thinking', 'multi-agent', 'risk-assessment', 'human-in-the-loop'],
       },

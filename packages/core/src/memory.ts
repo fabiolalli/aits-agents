@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { withFileLock, writeFileAtomic } from './lock.ts';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type { AitsConfig } from './config.ts';
@@ -162,7 +163,7 @@ export class MemoryStore {
   }
 
   private writeVectors(v: VectorFile) {
-    fs.writeFileSync(path.join(this.dir, 'vectors.json'), JSON.stringify(v));
+    writeFileAtomic(path.join(this.dir, 'vectors.json'), JSON.stringify(v));
   }
 
   list(): MemoryRecord[] {
@@ -184,13 +185,17 @@ export class MemoryStore {
     if (r.final_decision?.statement) r.final_decision = { ...r.final_decision, statement: this.applyRedaction(r.final_decision.statement) };
     const check = validateMemoryRecord(r);
     if (!check.valid) throw new Error(`memory record is invalid: ${check.errors.join('; ')}`);
-    fs.writeFileSync(path.join(this.dir, 'records', `${r.id}.json`), JSON.stringify(r, null, 2));
+    writeFileAtomic(path.join(this.dir, 'records', `${r.id}.json`), JSON.stringify(r, null, 2));
     await this.reindex([r]);
     this.writeIndex();
     return r;
   }
 
   private writeIndex() {
+    withFileLock(path.join(this.dir, 'index.json'), () => this.writeIndexLocked());
+  }
+
+  private writeIndexLocked() {
     const index = this.list().map((r) => ({
       id: r.id,
       date: r.decision_timestamp.slice(0, 10),
@@ -202,7 +207,7 @@ export class MemoryStore {
       predictions: r.predictions?.length ?? 0,
       resolved: r.predictions?.filter((p) => p.outcome === 0 || p.outcome === 1).length ?? 0,
     }));
-    fs.writeFileSync(path.join(this.dir, 'index.json'), JSON.stringify({ version: '3.0', total: index.length, decisions: index }, null, 2));
+    writeFileAtomic(path.join(this.dir, 'index.json'), JSON.stringify({ version: '3.0', total: index.length, decisions: index }, null, 2));
   }
 
   /** Embeds records missing from the vector file, or all records if the embedder changed. */
@@ -213,8 +218,13 @@ export class MemoryStore {
     const todo = all || !only ? this.list().filter((r) => all || !vf.vectors[r.id]) : only;
     if (todo.length === 0) return;
     const vecs = await this.embedder.embed(todo.map(textForRecord));
-    todo.forEach((r, i) => (vf.vectors[r.id] = vecs[i]));
-    this.writeVectors(vf);
+    // Embedding takes time: another process may have added its own vectors meanwhile.
+    withFileLock(path.join(this.dir, 'vectors.json'), () => {
+      const current = this.vectorsFile();
+      const merged = current.embedder === vf.embedder ? { ...vf, vectors: { ...vf.vectors, ...current.vectors } } : vf;
+      todo.forEach((r, i) => (merged.vectors[r.id] = vecs[i]));
+      this.writeVectors(merged);
+    });
   }
 
   async recall(query: string, k = 5, minScore = 0.15): Promise<{ id: string; score: number; problem: string; decision?: string; playbook?: string; resolved_predictions: number; brier?: number }[]> {
@@ -245,6 +255,10 @@ export class MemoryStore {
   }
 
   recordOutcome(decisionId: string, predictionId: string, outcome: 0 | 1, note?: string): MemoryPrediction {
+    return withFileLock(path.join(this.dir, 'records.json'), () => this.recordOutcomeLocked(decisionId, predictionId, outcome, note));
+  }
+
+  private recordOutcomeLocked(decisionId: string, predictionId: string, outcome: 0 | 1, note?: string): MemoryPrediction {
     const r = this.get(decisionId);
     if (!r) throw new Error(`no decision ${decisionId} in memory`);
     const p = r.predictions?.find((x) => x.id === predictionId);
@@ -256,7 +270,7 @@ export class MemoryStore {
     const resolved = preds.filter((x) => x.outcome === 0 || x.outcome === 1).length;
     const retro = (r.retrospective as Record<string, unknown> | undefined) ?? {};
     r.retrospective = { ...retro, status: resolved === preds.length ? 'partially_validated' : 'outcome_pending', last_updated: p.resolved_at };
-    fs.writeFileSync(path.join(this.dir, 'records', `${r.id}.json`), JSON.stringify(r, null, 2));
+    writeFileAtomic(path.join(this.dir, 'records', `${r.id}.json`), JSON.stringify(r, null, 2));
     this.writeIndex();
     return p;
   }
@@ -293,7 +307,7 @@ export class MemoryStore {
   }
 
   private writePatterns(list: PatternCandidate[]) {
-    fs.writeFileSync(path.join(this.dir, 'patterns.json'), JSON.stringify(list, null, 2));
+    writeFileAtomic(path.join(this.dir, 'patterns.json'), JSON.stringify(list, null, 2));
   }
 
   setPatternStatus(id: string, status: 'approved' | 'rejected'): PatternCandidate {
@@ -341,7 +355,7 @@ export class MemoryStore {
       }
       const local = this.get(incoming.id);
       if (!local) {
-        fs.writeFileSync(path.join(recordsDir, `${incoming.id}.json`), JSON.stringify(incoming, null, 2));
+        writeFileAtomic(path.join(recordsDir, `${incoming.id}.json`), JSON.stringify(incoming, null, 2));
         result.added.push(incoming.id);
         continue;
       }
@@ -360,7 +374,7 @@ export class MemoryStore {
         changed = true;
       }
       if (changed) {
-        fs.writeFileSync(path.join(recordsDir, `${local.id}.json`), JSON.stringify(local, null, 2));
+        writeFileAtomic(path.join(recordsDir, `${local.id}.json`), JSON.stringify(local, null, 2));
         result.updated.push(local.id);
       } else result.unchanged.push(local.id);
     }

@@ -54,6 +54,8 @@ derivation:
 calibration:
   # Resolved predictions needed before past accuracy adjusts confidence.
   min_resolved_for_adjustment: 20
+  # Distinct decisions they must come from: outcomes of a single decision move together.
+  min_decisions_for_adjustment: 5
   # Mapping of the 1-5 probability score of the risk map to a probability.
   probability_score_map: { 1: 0.1, 2: 0.3, 3: 0.5, 4: 0.7, 5: 0.9 }
 

@@ -4,14 +4,14 @@ description: "Runs AITS (Adaptive Intelligence Thinking System), a multi-perspec
 license: MIT
 compatibility: "Node.js 20 or later runs the engine in scripts/aits.mjs: no packages to install, works offline. Without Node the skill runs as instructions only and says so. Decision memory lives in .aits/ of the working folder; where that folder does not survive the session, carry it with aits memory export and import. Network is used only if the user configures an embeddings or OpenTelemetry endpoint."
 metadata:
-  version: 3.1.0
+  version: 3.2.0
   author: Fabio Lalli
   homepage: https://aits.fabiolalli.com
   repository: https://github.com/fabiolalli/aits-agents
-  engine-sha256: 9f65bd2d1bbd7b5e9f81e94c2fa1c0169abe1eb1b51577ab6513be47c56aaf0e
+  engine-sha256: 840dce5c5787d5bd3a7e560cc8566f4b4cfb98ba4841a397c18f218e760b3de8
 ---
 
-# AITS 3.1.0
+# AITS 3.2.0
 
 When this skill is active you are the **Meta-Orchestrator** of AITS. You govern a decision by running separate cognitive perspectives, one function each, and integrating them. You never close a decision by judgment alone: the AITS engine checks every step.
 
@@ -42,7 +42,7 @@ Copy it into your notes and tick it as you go.
 1. **Frame, then start.** From the problem alone, before listing options, write two to six criteria with their weights; then the options known so far, how reversible the choice is and what is at stake. Confirm them with the user and pass them as `framing` (command line: `--framing <file.json>`). The engine adds doing nothing to the options and, if you give no graph, chooses `quick` or `full`. Start the run with the problem in the user's words, the playbook graph and the HITL mode (`supervised` for important or irreversible decisions, `autonomous` for quick ones, `review` for exploration). The engine returns the plan in waves, matching archetypes and similar past decisions: tell the user which playbook and why.
 2. **Run the perspectives wave by wave.** For each agent read its specification in `agents/<id>.md`: its Output Contract opens with the exact envelope to return. Do not read `schemas/<id>.schema.json` beforehand: the engine validates every envelope and lists the exact errors, so open a schema only to resolve an error it reported. Keep perspectives separate: never mix critique and optimism, or generation and evaluation, in the same output. If your runtime can invoke sub-agents, give each perspective its own sub-agent.
 3. **Submit every envelope** to the engine unchanged. The engine recomputes severities, risk levels and expected values: when it reports corrections, use its figures from then on. Fill `provenance` (runtime, model family, model, tier, run index) only from configuration you know, never by guessing. On a schema error, redo the agent once with the engine's error list.
-4. **Multiple runs**: Critical-Validator, Predictive-Strategic and Foresight run several times independently when the engine plan says so. Submit each run, read the aggregation and report its minority positions. Runs never debate each other.
+4. **Multiple runs**: Critical-Validator, Predictive-Strategic and Foresight run several times independently when the engine plan says so. Submit each run, read the aggregation and report its minority positions. A `null` consensus means the runs are split: say so to the human. Runs never debate each other.
 5. **Gates**: when the engine opens a gate, stop, show the user the gate and the reason, and wait. Pass their decision and their own words to the engine. You never answer a gate for them.
 6. **Synthesis**: submit the Meta-Orchestrator envelope, with every option scored on the criteria fixed at the start and a `follow_up`: owner, review date and the signals that would stop or reopen the decision. If the engine refuses it, report why and resolve the reasons. Present the decision with the confidence the engine computed, and say why it differs from yours if it does. If the user asks for a dashboard, follow `templates/dashboard.md`.
 

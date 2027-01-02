@@ -3,7 +3,7 @@ import path from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { Engine, ENGINE_VERSION, exportRun, planGraph, readLog, verifyLog, writeCalibration, type GateDecision } from '@fabiolalli/aits-core';
+import { Engine, ENGINE_VERSION, exportRun, planGraph, writeCalibration, type GateDecision } from '@fabiolalli/aits-core';
 import { projectDir, publicKeysFor } from './common.ts';
 
 const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] });
@@ -179,7 +179,7 @@ export function createServer(): McpServer {
   server.registerTool('aits_calibration', { title: 'Calibration report', description: 'Brier score and reliability by agent, model family and tier on resolved predictions.', inputSchema: {} }, () =>
     guard(() => {
       const e = engine();
-      return writeCalibration(e.memory, e.spec.policies.calibration.min_resolved_for_adjustment);
+      return writeCalibration(e.memory, e.spec.policies.calibration.min_resolved_for_adjustment, e.spec.policies.calibration.min_decisions_for_adjustment);
     }),
   );
 
@@ -231,15 +231,15 @@ export function createServer(): McpServer {
         if (!file && !bundle) throw new Error('pass file or bundle');
         const e = engine();
         const result = await e.memory.importBundle(file ? JSON.parse(fs.readFileSync(file, 'utf8')) : bundle);
-        const calibration = writeCalibration(e.memory, e.spec.policies.calibration.min_resolved_for_adjustment);
+        const calibration = writeCalibration(e.memory, e.spec.policies.calibration.min_resolved_for_adjustment, e.spec.policies.calibration.min_decisions_for_adjustment);
         return { ...result, resolved_predictions: calibration.resolved, pending_predictions: calibration.pending };
       }),
   );
 
-  server.registerTool('aits_verify', { title: 'Verify the decision log', description: 'Recomputes the hash chain and the signatures of a run log.', inputSchema: runArg }, ({ run_id }) =>
+  server.registerTool('aits_verify', { title: 'Verify the decision log', description: 'Recomputes the hash chain and the signatures of a run log and checks that no entry is missing from its end. Pass head with a value noted earlier for a check that does not depend on files next to the log.', inputSchema: { ...runArg, head: z.string().optional().describe('A log head noted earlier'), allow_unsigned: z.boolean().optional().describe('Accept unsigned entries, for runs started before signing was set up') } }, ({ run_id, head, allow_unsigned }) =>
     guard(() => {
       const e = engine();
-      return verifyLog(readLog(e.open(run_id).log.file), publicKeysFor(e));
+      return e.open(run_id).verify(publicKeysFor(e), { allowUnsigned: allow_unsigned, anchors: head ? [{ hash: head, source: 'the head passed' }] : [] });
     }),
   );
 

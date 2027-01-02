@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -128,6 +129,22 @@ describe('CLI, hook and build', () => {
     const status = JSON.parse(run(['status']));
     expect(status.submitted).toHaveLength(1);
     expect(status.submitted[0].family).toBe('fam-a');
+  });
+
+  it('agents that finish together are all recorded in one intact chain', async () => {
+    const dir = tmp();
+    const run = (args: string[]) => execFileSync('node', [BUNDLE, ...args], { cwd: dir, encoding: 'utf8' });
+    run(['start', 'Wave', '--graph', 'quick']);
+    const outputs = [analytical(), critical(), optimizer(), ethical(), critical({ severity: 8 }), critical({ severity: 4 })];
+    await Promise.all(
+      outputs.map((env, i) => {
+        const p = promisify(execFile)('node', [BUNDLE, 'hook', 'subagent-stop'], { cwd: dir });
+        p.child.stdin!.end(JSON.stringify({ cwd: dir, agent_type: 'aits:aits-agent', last_assistant_message: '```json\n' + JSON.stringify(env) + '\n```' }));
+        return p;
+      }),
+    );
+    expect(JSON.parse(run(['status'])).submitted).toHaveLength(outputs.length);
+    expect(JSON.parse(run(['verify']))).toMatchObject({ ok: true, entries: outputs.length + 1, problems: [] });
   });
 
   it('the subagent-stop hook captures the output of a background sub-agent under its runtime name', () => {

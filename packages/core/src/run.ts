@@ -3,7 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { getSpec, matchPatterns, type Spec } from './spec.ts';
 import { validateEnvelope } from './validate.ts';
-import { DecisionLog, loadSigner, type LogEntry } from './log.ts';
+import { DecisionLog, loadSigner, verifyLogFile, type LogAnchor, type LogEntry, type VerifyOptions, type VerifyResult } from './log.ts';
 import { computeGates, computeRequirements, rejectingRules, type GateAck, type GateState, type RecordedEnvelope, type RequirementState } from './rules.ts';
 import { aggregateRuns, type AggregatedView } from './aggregate.ts';
 import { planGraph, requiredCoverage, type Plan } from './graph.ts';
@@ -14,7 +14,7 @@ import { applyCorrections, deriveFigures, type Correction } from './derive.ts';
 import { buildFraming, needsDepth, recommendedGraph, weightedTotals, type Framing, type FramingInput, type OptionScore } from './framing.ts';
 import { CONFIDENCE_ORDER, hashOf, minConfidence, slugify, type ConfidenceLevel } from './util.ts';
 
-export const ENGINE_VERSION = '3.1.0';
+export const ENGINE_VERSION = '3.2.0';
 
 export type Mode = 'supervised' | 'autonomous' | 'review';
 export type GateDecision = GateAck['decision'];
@@ -270,6 +270,10 @@ export class Run {
   }
 
   submit(raw: unknown, opts: { source?: 'runtime' | 'orchestrator' } = {}): SubmitResult {
+    return this.log.exclusive(() => this.submitLocked(raw, opts));
+  }
+
+  private submitLocked(raw: unknown, opts: { source?: 'runtime' | 'orchestrator' }): SubmitResult {
     this.assertOpen();
     const source = opts.source ?? 'orchestrator';
     const envelope = extractEnvelope(raw);
@@ -365,6 +369,10 @@ export class Run {
   }
 
   respondToGate(gateId: string, decision: GateDecision, via: AckVia, opts: { justification?: string; user_quote?: string } = {}) {
+    return this.log.exclusive(() => this.respondLocked(gateId, decision, via, opts));
+  }
+
+  private respondLocked(gateId: string, decision: GateDecision, via: AckVia, opts: { justification?: string; user_quote?: string }) {
     this.assertOpen();
     const gate = this.gates().find((g) => g.id === gateId);
     if (!gate) throw new Error(`gate ${gateId} does not exist in run ${this.id}`);
@@ -377,9 +385,11 @@ export class Run {
   }
 
   skip(agent: string, reason: string, via: AckVia, user_quote?: string) {
-    this.assertOpen();
     if (via === 'agent_relayed' && !user_quote?.trim()) throw new Error('a relayed skip must include the human\'s own words in user_quote');
-    this.log.append('node_skipped', { agent, reason, via, user_quote });
+    this.log.exclusive(() => {
+      this.assertOpen();
+      this.log.append('node_skipped', { agent, reason, via, user_quote });
+    });
     return this.status();
   }
 
@@ -416,8 +426,18 @@ export class Run {
     return out;
   }
 
+  /** Checks the log against its own chain, the head recorded next to it and the one saved in memory at the end. */
+  verify(publicKeys: Record<string, string> = {}, opts: VerifyOptions = {}): VerifyResult {
+    const closed = this.engine.memory.get(this.id)?.log_head;
+    const anchors: LogAnchor[] = [...(closed ? [{ hash: closed, source: 'the decision memory', final: true }] : []), ...(opts.anchors ?? [])];
+    return verifyLogFile(this.log.file, publicKeys, { ...opts, anchors });
+  }
+
   blockingReasons(): string[] {
     const reasons: string[] = [];
+    // A decision cannot rest on a log that no longer proves what happened.
+    const integrity = this.verify({}, { ignoreSignatures: true });
+    if (!integrity.ok) reasons.push(`the decision log is not intact (${integrity.problems.slice(0, 3).join('; ')}): start a new run`);
     if (this.state() !== 'open') reasons.push(`run is ${this.state()}`);
     for (const g of this.gates().filter((x) => x.status === 'open' && x.severity === 'blocking')) reasons.push(`gate ${g.id} is open: ${g.title}`);
     for (const r of this.requirements().filter((x) => !x.satisfied && !x.overridden)) reasons.push(`rule ${r.rule} unmet: needs ${r.agents.join(' or ')} after entry ${r.trigger_seq}`);
@@ -467,7 +487,7 @@ export class Run {
       let lvl = minConfidence(...envs.map((e) => (e.envelope.confidence as { level?: ConfidenceLevel } | undefined)?.level));
       if (agentReliability(calibration, agent) === 'unreliable') {
         lvl = 'low';
-        caps.push(`${agent}: forecasts do not beat the base rate on past outcomes`);
+        caps.push(`${agent}: past forecasts were more wrong than their own probabilities allow and did not beat the base rate`);
       }
       inputs.push(lvl);
     }
@@ -494,6 +514,12 @@ export class Run {
 
   /** `asOf` is for replaying past decisions: the day the review date is compared with. It is recorded in the log. */
   async synthesize(raw: unknown, opts: { asOf?: string } = {}): Promise<SynthesisResult> {
+    const { result, record } = this.log.exclusive(() => this.synthesizeLocked(raw, opts));
+    if (record) await this.engine.memory.save(record);
+    return result;
+  }
+
+  private synthesizeLocked(raw: unknown, opts: { asOf?: string }): { result: SynthesisResult; record?: MemoryRecord } {
     const envelope = extractEnvelope(raw);
     const reasons: string[] = [];
     if (!envelope) reasons.push('no JSON object found in the synthesis');
@@ -507,7 +533,7 @@ export class Run {
     reasons.push(...this.blockingReasons());
     if (reasons.length) {
       if (this.state() === 'open') this.log.append('synthesis_refused', { reasons, envelope_hash: envelope ? hashOf(envelope) : undefined });
-      return { run_id: this.id, accepted: false, reasons };
+      return { result: { run_id: this.id, accepted: false, reasons } };
     }
     const main = envelope!.main_output as Record<string, unknown>;
     const declared = ((main.confidence_level as { overall?: ConfidenceLevel } | undefined)?.overall ?? (envelope!.confidence as { level?: ConfidenceLevel }).level) as ConfidenceLevel;
@@ -519,8 +545,8 @@ export class Run {
     const record = this.buildMemoryRecord(envelope!, level, diversity);
     this.close('completed', 'synthesis accepted');
     record.log_head = this.log.head();
-    await this.engine.memory.save(record);
-    return { run_id: this.id, accepted: true, reasons: [], engine_confidence: level, declared_confidence: declared, caps, diversity, memory_id: record.id, log_head: record.log_head, ...(option_totals ? { option_totals } : {}) };
+    const result: SynthesisResult = { run_id: this.id, accepted: true, reasons: [], engine_confidence: level, declared_confidence: declared, caps, diversity, memory_id: record.id, log_head: record.log_head, ...(option_totals ? { option_totals } : {}) };
+    return { result, record };
   }
 
   /** What a schema cannot check on the synthesis: dates in the future, and a choice consistent with the criteria. */

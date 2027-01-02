@@ -29,4 +29,4 @@ This plugin is made of text files only: no hooks, no server, no scripts. It writ
 
 The rules are instructions followed by the model, not a program that enforces them. If you need enforcement, a tamper-evident log and measured calibration, use the edition with the deterministic engine from the [project repository](https://github.com/fabiolalli/aits-agents). AITS supports a decision and does not replace legal, financial or medical advice.
 
-Website: [aits.fabiolalli.com](https://aits.fabiolalli.com). [Privacy](https://github.com/fabiolalli/aits-agents/blob/main/directory/aits-decisions/PRIVACY.md). License: MIT.
+[AITS Decisions in Claude](https://claude.ai/customize/plugins/id/62a90706-e446-46c8-be21-4f48530ed970%40anthropic-plugin-directory?via=directory). Website: [aits.fabiolalli.com](https://aits.fabiolalli.com). [Privacy](https://github.com/fabiolalli/aits-agents/blob/main/directory/aits-decisions/PRIVACY.md). License: MIT.

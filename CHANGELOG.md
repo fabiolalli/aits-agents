@@ -6,8 +6,27 @@ All notable changes to the AITS repository are documented here.
 
 ## [Unreleased]
 
+## [3.2.0] — 2027-01-02
+
+The decision log holds when agents finish together, when the process dies and when someone cuts it. Every fix comes from an attack on 3.1.0, kept as a test.
+
+### Fixed
+
+- **Parallel writes**: two outputs submitted within a few hundredths of a second took the same position in the log and broke its chain. Writers now take turns through a lock file and read the log again before adding to it. Memory files are replaced in one step and updated under a lock.
+- **Synthesis on a broken log**: the synthesis is refused when the log is not intact.
+- **Signed log rewritten without signatures**: when public keys are available every entry must carry a valid signature. Runs started before signing was set up need `aits verify --allow-unsigned`.
+- **Entries removed from the end** are detected, by comparison with the head written next to the log and with the one saved in the decision memory.
+- **Half-written last line** after a crash: it is set aside in `log.jsonl.torn`, a `log_recovered` entry records it and the run goes on. Any other damage is reported and never repaired.
+- **Reliability of an agent**: it is `unreliable` only when its forecasts do not beat the base rate and are also more wrong than their own probabilities allow (Spiegelhalter's z above 2), on at least 20 outcomes from at least 5 decisions. Before, predictions that had all come true gave `unreliable`, and so did 43% of simulated sound forecasters that only report likely risks; now 4% do. An existing `calibration.json` has no effect until `aits calibrate` computes it again.
+- **Gaps that differ by one word** ("enterprise customers", "SMB customers") are no longer treated as the same gap. Some gates may be asked again where 3.1.0 skipped them.
+- **Tied runs**: when independent runs split evenly the aggregation has no consensus (`null`) and reports every position, instead of choosing the first one received. On a tie the higher risk level stands.
+
 ### Added
 
+- `aits verify --head <hash>` and `head` in `aits_verify`: compare the log with a head noted elsewhere.
+- `warnings` in the verification result, for what the check cannot rule out.
+- `log.head.json` in the run folder and in the export.
+- **Known limits** in the README, with a matching list of open items in the tests.
 - **Directory edition**: a privacy page for the plugin (`PRIVACY.md`), with privacy, support and documentation links in its manifest.
 - **AITS Decisions in Claude's plugin directory**: the directory edition is listed there since 2027-01-01. The README links to it and explains how it differs from the editions with the engine.
 

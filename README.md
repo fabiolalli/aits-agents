@@ -1,6 +1,6 @@
 # AITS — Adaptive Intelligence Thinking System
 
-**Version 3.2.0** · by [Fabio Lalli](https://github.com/fabiolalli) · Website: [aits.fabiolalli.com](https://aits.fabiolalli.com/en) (English and Italian: docs, install guide and an [interactive demo](https://aits.fabiolalli.com/en/demo))
+**Version 3.3.0** · by [Fabio Lalli](https://github.com/fabiolalli) · Website: [aits.fabiolalli.com](https://aits.fabiolalli.com/en) (English and Italian: docs, install guide and an [interactive demo](https://aits.fabiolalli.com/en/demo))
 
 **[Add AITS Decisions to Claude](https://claude.ai/customize/plugins/id/62a90706-e446-46c8-be21-4f48530ed970%40anthropic-plugin-directory?via=directory)**: the text-only edition, listed in Claude's plugin directory. For the engine that enforces the rules, see [Installation](#installation).
 
@@ -81,13 +81,17 @@ From other projects come four ideas: criteria fixed before the options are judge
 
 3.2 comes from an attempt to break the engine on purpose. Two agents finishing within a few hundredths of a second could write the same position of the log, and the decision was closed on a broken chain. A signed log rewritten without signatures passed the check, and so did one with its last lines removed. A crash in the middle of a write made the run unreadable. An agent whose predictions had all come true was marked unreliable. All of this is fixed, and every attack stays in `packages/core/test/stress.test.ts`.
 
-The same exercise found limits that are still open, because they concern the substance of a decision and not its record. They are listed under [Known limits](#known-limits).
+The same exercise found limits that concern the substance of a decision and not its record: 3.3 takes them on.
+
+### Version 3.3 — a decision with something in it (January 2027)
+
+Up to 3.2 the engine checked that a decision was taken by the rules, and an empty one passed: no facts, no risks, a business case without a figure, a "do not proceed" that nobody had to answer. 3.3 looks at the substance as far as a program can. You confirm criteria, weights, options, reversibility and stakes before any agent runs. Outputs with the right shape and nothing in them are sent back. A "do not proceed" from Critical-Validator always stops the decision, and so does a catastrophic risk, however rare; a red line and a "do not proceed" are passed only with a reason. Context you add at a gate has to reach an agent that raised it. Every score in the comparison says what it rests on, and the confidence falls when the chosen option rests mostly on the model's own judgment.
+
+What a program cannot do is under [Known limits](#known-limits).
 
 ### Where it is going
 
-Gate answers need a way to say "change the plan", distinct from `proceed`. The diversity policy asks for several independent runs of Critical-Validator and Predictive-Strategic, but the orchestrator ran them once and the engine only reported it: quick mode needs an explicit choice between fewer runs and a blocking check.
-
-Then evidence. The eval harness in `eval/` replays past decisions with known outcomes, and for now it holds a single synthetic case; real cases will show, with numbers, whether v3 calibrates better than v2 at equal models. After twenty resolved predictions per agent the engine starts recalibrating their probabilities on its own. If you have a past decision whose outcome you now know, it is the most useful contribution you can make.
+Evidence comes next. The eval harness in `eval/` replays past decisions with known outcomes, and for now it holds a single synthetic case; real cases will show, with numbers, whether v3 decides better than a plain model and calibrates better than v2. After twenty resolved predictions per agent the engine starts recalibrating their probabilities on its own. If you have a past decision whose outcome you now know, it is the most useful contribution you can make.
 
 ---
 
@@ -224,6 +228,7 @@ Claude Code namespaces plugin commands with the plugin name, so from 3.0.1 the c
 aits start "Raise the SMB price from 29 to 35 EUR?" --graph go-no-go --mode autonomous --framing framing.json
 aits submit analytical.json
 aits status
+aits gate R11#1 proceed --quote "Criteria and weights are right"
 aits gate R3#1 proceed --quote "Go ahead, with grandfathering for older customers"
 aits synthesize synthesis.json
 aits export
@@ -245,20 +250,23 @@ Declared in [`spec/rules.yaml`](./spec/rules.yaml) and evaluated by the engine a
 | R3 | Critical-Validator finds severity ≥ 10 | Ethical-Governance or Predictive-Strategic must run, blocking gate |
 | R4 | Critical-Validator says stop and Optimizer says go | Ethical-Governance must arbitrate, blocking gate |
 | R5 | Creative-Generative proposes 4 or more options | Foresight must run, advisory gate |
-| R6 | Ethical-Governance finds a red line | Blocking gate |
+| R6 | Ethical-Governance finds a red line | Blocking gate, passed only with a reason |
 | R7 | The same agent fails schema validation on two consecutive attempts (copies of one output count once) | Blocking gate |
 | R8 | Any agent raises a blocking `hitl_flag` | Blocking gate |
 | R9 | The quick path is chosen for a decision framed as irreversible or high-stakes | Blocking gate |
+| R10 | Critical-Validator recommends `do_not_proceed` | Blocking gate, passed only with a reason |
+| R11 | The run starts with a framing: the human confirms criteria, weights, options, reversibility and stakes | Blocking gate before any agent runs |
+| R12 | Critical-Validator reports a risk with impact 5 and probability 1 | Blocking gate |
 
 Severities, risk levels and expected values are the ones the engine computes. R2 and R2a ignore gaps that no plausible answer would make relevant to the choice, when the agent says why.
 
-A human answers a gate with `proceed`, `provide_context`, `override` (waives the rule requirement, needs a justification and caps the engine confidence) or `abort`. The synthesis is refused while a blocking gate is open, a requirement is unmet, or an agent required by the playbook graph has neither run nor been skipped by a human.
+A human answers a gate with `proceed`, `provide_context` (an agent that raised the gate has to run again with it), `override` (waives the rule requirement, needs a justification and caps the engine confidence) or `abort`. The synthesis is refused while a blocking gate is open, a requirement is unmet, or an agent required by the playbook graph has neither run nor been skipped by a human.
 
 ---
 
 ## Engine confidence
 
-The confidence reported to the user is computed by the engine, not declared by the model: the weakest confidence among critical inputs, lowered to `low` for an agent whose past forecasts do not beat the base rate and are more wrong than their own probabilities allow (from 20 resolved predictions in at least 5 decisions), capped at `medium` when all outputs come from one model family (or families are not declared), capped at `medium` after a human override, and capped at `medium` when the decision was not framed at the start. The report shows the declared and the computed confidence side by side, with the reasons.
+The confidence reported to the user is computed by the engine, not declared by the model: the weakest confidence among critical inputs, lowered to `low` for an agent whose past forecasts do not beat the base rate and are more wrong than their own probabilities allow (from 20 resolved predictions in at least 5 decisions), capped at `medium` when all outputs come from one model family (or families are not declared), capped at `medium` after a human override, capped at `medium` when the decision was not framed at the start or the framing was confirmed after the first output, capped at `medium` when an agent ran fewer independent times than the graph asks for (copies do not count), and capped at `medium` when less than half of the weight of the chosen option rests on outputs, `low` when nothing does. The report shows the declared and the computed confidence side by side, with the reasons.
 
 ---
 
@@ -291,13 +299,12 @@ The report includes an evidence table for oversight and record-keeping duties, w
 
 ## Known limits
 
-The engine checks that a decision was taken by the rules. It does not check that it is a good one, and some of its checks still rest on what the model declares:
+The engine checks that a decision was taken by the rules and that there is something behind it. It does not check that it is a good one, and some of its checks still rest on what the model declares:
 
-- Outputs with no facts or no risks are accepted when their format is right
-- When the client cannot ask the human directly, the model reports the answer to a gate: the engine records it as `agent_relayed` but cannot tell whether it is faithful
-- Criteria, weights, reversibility and stakes are not confirmed by a human before the analysis starts
-- Context given at a gate does not force any agent to run again
-- Fewer independent runs than the policy asks for are reported but do not lower the confidence
+- Outputs with nothing in them are sent back, but plausible filler is not recognised
+- The evidence of a score has to exist in an accepted output; whether it supports the score is for the reader to judge
+- When the client cannot ask the human directly, the model reports the answer to a gate: the engine records it as `agent_relayed` and sends back words that read as a no, but cannot tell whether a yes was really said. A reason is at least three words, not necessarily a good one
+- Model families are declared by the configuration and cannot be verified
 - There is no evidence yet that the method improves decisions: the eval harness holds one synthetic case
 
 ---
@@ -368,7 +375,7 @@ MIT. See [`LICENSE`](./LICENSE).
 ## Links
 
 - **Website**: [aits.fabiolalli.com](https://aits.fabiolalli.com/en) · [versione italiana](https://aits.fabiolalli.com) · [demo](https://aits.fabiolalli.com/en/demo)
-- **Release notes**: [v3.2.0](https://github.com/fabiolalli/aits-agents/releases/tag/v3.2.0) · [CHANGELOG](./CHANGELOG.md)
+- **Release notes**: [v3.3.0](https://github.com/fabiolalli/aits-agents/releases/tag/v3.3.0) · [CHANGELOG](./CHANGELOG.md)
 - **The story of the project** (Italian): [AITS 3.0.1: come un libro sui sei cappelli è diventato un motore per decidere con l'AI](https://fabiolalli.com/2026/11/07/aits-3-0-1-come-un-libro-sui-sei-cappelli-e-diventato-un-motore-per-decidere-con-lai/)
 - **Author**: [Fabio Lalli](https://www.fabiolalli.com) · [GitHub](https://github.com/fabiolalli)
 - **Origin book**: *La mente adattiva. Pensare insieme alle macchine* (Fabio Lalli, Egea, 2025), the theoretical foundation this repository implements ([about the book](https://fabiolalli.com/2025/10/03/la-mente-adattiva-pensare-insieme-alle-macchine/))

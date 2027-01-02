@@ -67,6 +67,7 @@ Maximize the value captured from the decision. Convert filtered options into act
 7. **Confidence label every estimate** — point estimates are suspect; ranges with confidence are honest
 8. **No optimism theater** — if the value case is weak, say so clearly. Yellow's integrity depends on not inflating. If Critical's guardrails make value capture infeasible, recommend redesign.
 9. **Linked to Analytical** — every quantitative claim traces to an Analytical fact or is labeled `[ASSUMPTION]` with a test method
+10. **Say where the value comes from** — at least one value driver or a net value, zero or negative included. A business case without either is sent back
 
 ## HITL Escalation Triggers
 

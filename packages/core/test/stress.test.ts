@@ -1,4 +1,5 @@
-// Attacks on the engine. Each one went through on 3.1.0; the todo list at the end still does.
+// Attacks on the engine. Each one went through on 3.1.0; the todo list at the end still does. Attacks on the substance of
+// a decision are in substance.test.ts.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -195,13 +196,8 @@ describe('gaps and positions that differ', () => {
 });
 
 describe('known limits, still open', () => {
-  it.todo('outputs with no facts, no risks and an empty business case are accepted');
-  it.todo('a "do not proceed" from Critical opens no gate when Optimizer does not recommend to proceed');
-  it.todo('the engine cannot tell whether a relayed answer matches the words of the human');
-  it.todo('context given at a gate does not require any agent to run again');
-  it.todo('fewer independent runs than required do not lower the confidence, and a copied output counts as a run');
-  it.todo('a red line can be passed with a plain proceed, without a reason');
-  it.todo('the decision type and the chosen option can contradict each other');
-  it.todo('criteria, weights, reversibility and stakes are not confirmed by the human');
-  it.todo('the highest impact with the lowest probability opens no gate');
+  it.todo('the engine cannot tell whether a relayed yes was really said by the human');
+  it.todo('the engine checks that the evidence of a score exists, not that it supports the score');
+  it.todo('filler with the right shape passes the substance checks');
+  it.todo('no set of real decisions with a known outcome shows that the method decides better');
 });

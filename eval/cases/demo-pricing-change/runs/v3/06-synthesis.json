@@ -50,6 +50,17 @@
           "net-revenue": 7,
           "smb-churn": 3,
           "ease": 7
+        },
+        "evidence": {
+          "net-revenue": [
+            "optimizer:business_case"
+          ],
+          "smb-churn": [
+            "critical-validator:rk1"
+          ],
+          "ease": [
+            "critical-validator:rk2"
+          ]
         }
       },
       {
@@ -58,6 +69,18 @@
           "net-revenue": 6,
           "smb-churn": 7,
           "ease": 5
+        },
+        "evidence": {
+          "net-revenue": [
+            "optimizer:business_case"
+          ],
+          "smb-churn": [
+            "critical-validator:rk1",
+            "ethical-governance:recommended_conditions_for_proceeding"
+          ],
+          "ease": [
+            "judgment"
+          ]
         }
       },
       {
@@ -66,6 +89,17 @@
           "net-revenue": 1,
           "smb-churn": 8,
           "ease": 10
+        },
+        "evidence": {
+          "net-revenue": [
+            "analytical:f1"
+          ],
+          "smb-churn": [
+            "analytical:f2"
+          ],
+          "ease": [
+            "judgment"
+          ]
         }
       }
     ],

@@ -183,9 +183,10 @@ From 3.0, enforcement is performed by the AITS engine (`aits-core`), not by the 
 
 1. Validates it against its schema with a deterministic validator
 2. Recomputes the figures that follow from others (severity, risk levels, expected values), keeps the declared ones in the log, and refuses scenario probabilities that exceed 1
-3. Evaluates the inviolable rules declared in `rules.yaml` on the recomputed figures
-4. Opens gates that only a human can close, and records unmet requirements that block the synthesis
-5. Appends every event to a hash-chained decision log, optionally signed with the user's key
+3. Sends back outputs with the right shape and nothing in them: no fact and no gap, no risk, no source of value, no stakeholder, no option tested
+4. Evaluates the inviolable rules declared in `rules.yaml` on the recomputed figures
+5. Opens gates that only a human can close, and records unmet requirements that block the synthesis
+6. Appends every event to a hash-chained decision log, optionally signed with the user's key
 
 A failed validation is retried once with the engine's error list as correction instructions; a second failure for the same agent opens a mandatory gate (rule R7). When no engine is reachable, the orchestrator declares `enforcement: absent` in the synthesis: the rules then hold only as instructions.
 

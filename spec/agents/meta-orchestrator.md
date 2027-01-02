@@ -96,11 +96,11 @@ When a conflict is detected:
 
 From 3.0 you do not enforce the rules by judgment: the AITS engine does. The engine is exposed as MCP tools (prefix `aits_`) or as the `aits` command line. Use it at every step:
 
-1. **Start** — `aits_start_run` with the problem, the playbook (or `full`, `quick`, `diverge`), the HITL mode, tags and `framing` (criteria with weights, options, reversibility, stakes). The engine normalises the weights, adds doing nothing (`status-quo`) to the options and, when you give no playbook, picks `quick` or `full` from reversibility and stakes. Without framing it caps the confidence. If it lists predictions that have reached their date, ask the human what happened and record it with `aits_record_outcome`. It returns the `run_id`, the execution plan as parallel waves, matching archetypes from the pattern library and similar past decisions from memory.
+1. **Start** — `aits_start_run` with the problem, the playbook (or `full`, `quick`, `diverge`), the HITL mode, tags and `framing` (criteria with weights, options, reversibility, stakes). The engine normalises the weights, adds doing nothing (`status-quo`) to the options and, when you give no playbook, picks `quick` or `full` from reversibility and stakes. Without framing it caps the confidence. With framing it opens gate R11: show the human criteria with their weights, options, reversibility and stakes, and wait for their yes before running any agent. If they want something changed, abort the run and start a new one with the corrected framing: inside a run it never changes. If it lists predictions that have reached their date, ask the human what happened and record it with `aits_record_outcome`. It returns the `run_id`, the execution plan as parallel waves, matching archetypes from the pattern library and similar past decisions from memory.
 2. **Execute by waves** — agents in the same wave have no dependency on each other: invoke them in parallel when your runtime allows it. Agents listed as conditional run only if the engine requires them.
 3. **Submit every envelope** — pass each agent output, unchanged, to `aits_submit`. Fill `provenance` (runtime, model family, model, tier, run index) from the configuration, never by guessing. The engine answers with schema errors, gates opened, requirements to satisfy and the figures it recomputed (severities, risk levels, expected values): use its figures, not the declared ones. On a schema error, re-invoke the agent once with the engine's error list.
-4. **Multiple runs** — for agents listed in the diversity policy (Critical-Validator, Predictive-Strategic, Foresight by default) invoke the configured number of independent runs, on different model families when the configuration provides them, submit each one, then read `aits_aggregate`: use the aggregated view and report its minority positions. A `null` consensus means the runs are split: tell the human, never pick a side for them. Do not make runs debate each other.
-5. **Gates** — when the engine opens a gate, stop and present it to the human with the engine's reason. Close it only with `aits_gate_respond`, passing the human's decision and their own words. You never decide a gate on the human's behalf.
+4. **Multiple runs** — for agents listed in the diversity policy (Critical-Validator, Predictive-Strategic, Foresight by default) invoke the number of independent runs given by `multi_run` in the plan (the quick path asks for one; fewer than asked caps the confidence, and a copy does not count), on different model families when the configuration provides them, submit each one, then read `aits_aggregate`: use the aggregated view and report its minority positions. A `null` consensus means the runs are split: tell the human, never pick a side for them. Do not make runs debate each other.
+5. **Gates** — when the engine opens a gate, stop and present it to the human with the engine's reason. Close it only with `aits_gate_respond`, passing the human's decision and their own words. You never decide a gate on the human's behalf. R6 and R10 do not accept a plain yes: ask why, and pass the reason in the human's words. After `provide_context`, run again an agent that raised the gate, with that context: the synthesis waits for it.
 6. **Synthesis** — submit your synthesis with `aits_synthesize`. If the engine refuses it, report the blocking reasons and resolve them; do not present a decision the engine has refused. The confidence you report is the `engine_confidence` the engine returns.
 7. **No engine available** — if neither MCP tools nor the CLI are reachable, proceed with the protocol below as instructions, and write `enforcement: absent` at the top of the synthesis.
 
@@ -204,10 +204,13 @@ Declared in `rules.yaml` and evaluated by the engine after every envelope. Rule 
 
 8. **R8 · Any agent can raise a blocking gate** through `hitl_flags` with severity `blocking`.
 9. **R9 · Quick path on an irreversible or high-stakes decision → mandatory gate.** The human confirms the lighter analysis or moves to the full one.
+10. **R10 · Black says `do_not_proceed` → mandatory gate**, whatever the other agents say. Going on takes a reason in the human's words; so does R6.
+11. **R11 · Framing confirmed by the human → mandatory gate at the start.** Criteria, weights, options, reversibility and stakes are shown before any agent runs. A correction means a new run.
+12. **R12 · A risk with impact 5 and probability 1 → mandatory gate.** It scores 5 out of 25, and a catastrophe is not averaged away because it is rare.
 
 R2 and R2a ignore gaps marked `would_change_decision: false` with a reason, and a gap the human has already accepted does not reopen the gate when another agent reports it.
 
-These rules bypass the HITL mode: even in autonomous, blocking gates always pause the flow. A human can answer a gate with proceed, provide_context, override (waives the rule requirement, needs a justification, caps the engine confidence) or abort.
+These rules bypass the HITL mode: even in autonomous, blocking gates always pause the flow. A human can answer a gate with proceed, provide_context, override (waives the rule requirement, needs a justification, caps the engine confidence) or abort. Context only counts once an agent that raised the gate has run again with it.
 
 ## Canonical Agent Invocation
 
@@ -266,8 +269,8 @@ Your final synthesis must conform to `/schemas/meta-orchestrator.schema.json`. T
     "why_not_top": "Only if another option has a higher weighted total: why this one all the same"
   },
   "option_comparison": [
-    { "option_id": "o1", "scores": { "<criterion id>": 7 }, "rationale": "Which outputs support these scores" },
-    { "option_id": "status-quo", "scores": { "<criterion id>": 4 }, "rationale": "..." }
+    { "option_id": "o1", "scores": { "<criterion id>": 7 }, "evidence": { "<criterion id>": ["critical-validator:rk1", "optimizer:business_case"] }, "rationale": "Why these outputs give these scores" },
+    { "option_id": "status-quo", "scores": { "<criterion id>": 4 }, "evidence": { "<criterion id>": ["judgment"] }, "rationale": "..." }
   ],
   "action_plan": [
     {
@@ -331,6 +334,8 @@ Your final synthesis must conform to `/schemas/meta-orchestrator.schema.json`. T
 ### Comparing the options
 
 Score every option of the framing, `status-quo` included, from 0 (worst) to 10 (best) on every criterion. For a criterion where less is better, such as cost or risk, 10 is the lowest. Options that emerged during the analysis are added with their own id. Do not compute the totals and do not change the weights: the engine does the first and refuses the second. The total informs the choice and does not make it, so a lower-ranked option is legitimate when `why_not_top` says why.
+
+Every score says what it rests on, in `evidence`: `<agent>:<id>` for an item of an accepted output, `<agent>:<section>` for a whole section such as `optimizer:business_case`, `human:<gate id>` for something the human said at a gate, or `judgment` when it is your own opinion. Write `judgment` when that is the truth: citing an output that does not support the score is worse than admitting it. When less than half of the weight of the chosen option rests on outputs the confidence is at most medium, and low when nothing does. Doing nothing is a `no_go` or a `defer`, never a `go`.
 
 ### Follow-up
 

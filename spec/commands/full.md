@@ -18,7 +18,7 @@ This command activates the Meta-Orchestrator in **supervised mode** — the high
 
 ## What happens
 
-1. **Intake** — Meta-Orchestrator reads your problem, fixes with you the criteria and their weights, the options (doing nothing included), reversibility and stakes, matches against `references/pattern-library.md`, searches `.aits/memory/` for similar past decisions, detects a matching playbook from `playbooks/`
+1. **Intake** — Meta-Orchestrator reads your problem, fixes with you the criteria and their weights, the options (doing nothing included), reversibility and stakes, and waits for your yes before running any agent (gate R11), matches against `references/pattern-library.md`, searches `.aits/memory/` for similar past decisions, detects a matching playbook from `playbooks/`
 2. **Plan announcement** — Meta-Orchestrator tells you the pattern match, the playbook choice, and the planned agent sequence
 3. **Execution** — Agents run in sequence. After **each** agent, a checkpoint is presented:
 

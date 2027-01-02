@@ -92,6 +92,10 @@ export function createServer(): McpServer {
           return g;
         });
         const gate = { id: ids.join(', '), title: [...new Set(selected.map((g) => g.title))].join('; '), agents: [...new Set(selected.flatMap((g) => g.agents))] };
+        const strict = new Set(selected.filter((g) => engine().spec.rules.find((r) => r.id === g.rule)?.needs_reason).map((g) => g.id));
+        const reasonNeeded = strict.size > 0;
+        // First the gates that may refuse the answer: then none is closed by an answer that fails on another.
+        ids.sort((a, b) => Number(strict.has(b)) - Number(strict.has(a)));
         const answerAll = (d: GateDecision, via: 'elicitation' | 'agent_relayed', o: { justification?: string; user_quote?: string }) => {
           const results = ids.map((id) => (run.state() === 'open' ? run.respondToGate(id, d, via, o) : undefined)).filter(Boolean);
           return results.length === 1 ? results[0] : { gates: results };
@@ -102,12 +106,12 @@ export function createServer(): McpServer {
           let answer: { action: string; content?: Record<string, unknown> } | undefined;
           try {
             answer = await server.server.elicitInput({
-              message: `AITS gate${ids.length > 1 ? 's' : ''} ${gate.id}: ${gate.title}. Raised by ${gate.agents.join(', ')}. How do you want to proceed?`,
+              message: `AITS gate${ids.length > 1 ? 's' : ''} ${gate.id}: ${gate.title}. ${[...new Set(selected.filter((g) => g.reason !== g.title).map((g) => g.reason + ' '))].join('')}Raised by ${gate.agents.join(', ')}. How do you want to proceed?`,
               requestedSchema: {
                 type: 'object',
                 properties: {
                   decision: { type: 'string', enum: [...DECISIONS], description: 'proceed, provide_context, override (waive the rule, needs a justification) or abort' },
-                  justification: { type: 'string', description: 'Your reasons or the context to add' },
+                  justification: { type: 'string', description: reasonNeeded ? 'Your reasons: this gate does not accept a plain yes' : 'Your reasons or the context to add' },
                 },
                 required: ['decision'],
               },

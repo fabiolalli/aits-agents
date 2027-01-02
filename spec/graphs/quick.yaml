@@ -1,6 +1,7 @@
 id: quick
 title: Quick decision
 description: Minimal autonomous flow. Conditional agents run only when a rule requires them.
+runs: 1
 nodes:
   - { id: analytical }
   - { id: critical-validator, after: [analytical] }

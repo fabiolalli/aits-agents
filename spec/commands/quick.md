@@ -18,7 +18,7 @@ This command activates the Meta-Orchestrator in **autonomous mode** — minimal 
 
 ## What happens
 
-1. **Intake** — Meta-Orchestrator reads the problem, fixes criteria, options, reversibility and stakes (an irreversible or high-stakes decision opens gate R9: confirm the quick path or move to full), matches pattern library, recalls memory, picks a playbook if one clearly fits
+1. **Intake** — Meta-Orchestrator reads the problem, proposes criteria with their weights, options, reversibility and stakes and waits for your yes (gate R11, the only stop a quick analysis always makes; an irreversible or high-stakes decision also opens R9: confirm the quick path or move to full), matches pattern library, recalls memory, picks a playbook if one clearly fits
 2. **Execution** — 3-agent sequence runs uninterrupted:
    - **⚪ Analytical** — facts and data baseline
    - **⚫ Critical-Validator** — risk map and premortems
@@ -27,7 +27,9 @@ This command activates the Meta-Orchestrator in **autonomous mode** — minimal 
    - Rule #2: data gap → return to Analytical
    - Rule #3: risk severity ≥ 10 → activate Ethical or Predictive
    - Rule #4: Black/Yellow L3 conflict → activate Ethical
-   - Rule #6: ethical red line → mandatory HITL gate
+   - Rule #6: ethical red line → mandatory HITL gate, passed only with a reason
+   - Rule #10: Critical-Validator says do not proceed → mandatory HITL gate, passed only with a reason
+   - Rule #12: a risk with the highest impact, even if rare → mandatory HITL gate
 4. **Mandatory gates** — when triggered, the flow pauses with a gate checkpoint requiring explicit user input
 5. **Synthesis** — Meta-Orchestrator closes the decision with the usual structured output, including owner, review date and stop signals
 

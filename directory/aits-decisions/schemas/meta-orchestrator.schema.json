@@ -308,6 +308,17 @@
                   "maximum": 10
                 }
               },
+              "evidence": {
+                "type": "object",
+                "description": "For each criterion, what the score rests on: \"<agent>:<id>\" of an item in an accepted output, \"<agent>:<section>\" such as optimizer:business_case, \"human:<gate id>\" for an answer of the human, or \"judgment\". Every reference has to exist.",
+                "additionalProperties": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
               "rationale": {
                 "type": "string"
               }

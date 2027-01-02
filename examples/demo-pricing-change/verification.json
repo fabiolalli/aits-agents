@@ -1,7 +1,8 @@
 {
   "ok": true,
-  "entries": 10,
-  "head": "6ed9870f0cda52683c415ade772f1a03203092964165866dd1a47957d01d399a",
+  "entries": 11,
+  "head": "fe9bdca8a7519e9de0dd03162a09c358eef34cd94e4cc6b6a95d88c9db3a6798",
   "signed": 0,
-  "problems": []
+  "problems": [],
+  "warnings": []
 }

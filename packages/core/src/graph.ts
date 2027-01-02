@@ -39,6 +39,8 @@ export function planGraph(spec: Spec, graphId: string, include: string[] = []): 
   active.forEach((n) => depth(n.id));
   const waves: PlannedNode[][] = [];
   const multi = spec.policies.diversity;
+  // A graph may ask for fewer runs, as the quick path does: an explicit choice, not a shortfall.
+  const runs = graph.runs ?? multi.runs;
   for (const n of active) {
     const agent = n.agent ?? n.id;
     const l = level.get(n.id)!;
@@ -47,7 +49,7 @@ export function planGraph(spec: Spec, graphId: string, include: string[] = []): 
       agent,
       optional: !!n.optional,
       required_by: n.required_by ? (Array.isArray(n.required_by) ? n.required_by : [n.required_by]) : [],
-      multi_run: multi.multi_run_agents.includes(agent) ? multi.runs : 1,
+      multi_run: multi.multi_run_agents.includes(agent) ? runs : 1,
       note: n.note,
     });
   }

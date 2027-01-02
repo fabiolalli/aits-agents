@@ -10,5 +10,6 @@ export * from './memory.ts';
 export * from './calibration.ts';
 export * from './derive.ts';
 export * from './framing.ts';
+export * from './substance.ts';
 export * from './run.ts';
 export * from './export.ts';

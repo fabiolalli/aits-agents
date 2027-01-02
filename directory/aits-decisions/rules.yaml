@@ -7,6 +7,7 @@
 #   Severities, risk levels and expected values are the recomputed ones, not the declared ones.
 # Effects:
 #   reject: the envelope is recorded as a violation and does not count as a valid output
+#   needs_reason: going on past the gate takes a reason in the human's words, not just a yes
 #   gate: blocking (only a human closes it, synthesis blocked meanwhile) | advisory (recorded, never blocks)
 #   require: agents that must submit a valid envelope after the trigger; unmet requirements block the synthesis
 #            mode any|all, optional where: selector the required envelope must satisfy
@@ -76,6 +77,7 @@ rules:
         - { agent: ethical-governance, path: main_output.red_lines_detected, op: count_gte, value: 1 }
         - { agent: ethical-governance, path: main_output.overall_ethical_posture, op: eq, value: red_line }
     gate: blocking
+    needs_reason: true
 
   # R7 (schema validation failure after one retry) is applied by the orchestrator:
   # see validation.max_failures_per_agent in aits.spec.yaml.
@@ -89,3 +91,23 @@ rules:
 
   # R9 (quick path chosen for a decision framed as irreversible or high-stakes) is not in this list:
   # it depends on how the run was started, not on an agent output. Blocking.
+
+  - id: R10
+    title: Critical-Validator says do not proceed
+    when:
+      any:
+        - { agent: critical-validator, path: main_output.recommendation, op: eq, value: do_not_proceed }
+    gate: blocking
+    needs_reason: true
+
+  # R11 (the human confirms criteria, weights, options, reversibility and stakes before the analysis)
+  # opens at the start of every framed run, like R9. Blocking.
+
+  # A rare catastrophe scores 5 out of 25 and would pass as a medium risk.
+  - id: R12
+    title: A catastrophic risk is never averaged away by its low probability
+    when:
+      any:
+        - { agent: critical-validator, path: main_output.risk_map, op: any_item, value: { impact: 5, probability: 1 } }
+        - { agent: critical-validator, path: main_output.premortems, op: any_item, value: { impact: 5, probability: 1 } }
+    gate: blocking

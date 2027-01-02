@@ -150,9 +150,16 @@ export function rejectingRules(spec: Spec, agent: string, envelope: unknown): Ru
   return spec.rules.filter((r) => r.reject && (r.when.any ?? []).some((s) => selectorMatches(s, agent, envelope)));
 }
 
-/** `shallow` is true when a decision framed as irreversible or high-stakes was started on the quick path (R9). */
-export function computeGates(spec: Spec, envelopes: RecordedEnvelope[], acks: GateAck[], shallow = false): GateState[] {
+export interface StartConditions {
+  /** A decision framed as irreversible or high-stakes was started on the quick path (R9). */
+  shallow?: boolean;
+  /** The framing the human has to confirm, in words (R11). */
+  framing?: string;
+}
+
+export function computeGates(spec: Spec, envelopes: RecordedEnvelope[], acks: GateAck[], { shallow, framing }: StartConditions = {}): GateState[] {
   const gates: GateState[] = [];
+  if (framing) gates.push(...episodes('R11', 'The human confirms criteria, weights, options, reversibility and stakes', 'blocking', [0], ['meta-orchestrator'], acks).map((g) => ({ ...g, reason: framing })));
   if (shallow) gates.push(...episodes('R9', 'Quick path chosen for an irreversible or high-stakes decision', 'blocking', [0], ['meta-orchestrator'], acks));
   const rulesWithGates = spec.rules.filter((r) => r.gate);
   for (const rule of rulesWithGates) {
@@ -202,8 +209,25 @@ function episodes(rule: string, title: string, severity: 'blocking' | 'advisory'
   return out;
 }
 
-export function computeRequirements(spec: Spec, envelopes: RecordedEnvelope[], acks: GateAck[]): RequirementState[] {
+export function computeRequirements(spec: Spec, envelopes: RecordedEnvelope[], acks: GateAck[], start: StartConditions = {}): RequirementState[] {
   const out: RequirementState[] = [];
+  // Context given at a gate has to reach an agent that raised it, or it changes nothing.
+  const gates = acks.some((a) => a.decision === 'provide_context') ? computeGates(spec, envelopes, acks, start) : [];
+  for (const ack of acks.filter((a) => a.decision === 'provide_context')) {
+    const agents = (gates.find((g) => g.id === ack.gate_id)?.agents ?? []).filter((a) => a !== 'meta-orchestrator' && spec.agents[a]);
+    if (!agents.length) continue;
+    const after = envelopes.filter((e) => e.status === 'accepted' && agents.includes(e.agent) && e.seq > ack.seq);
+    out.push({
+      rule: ack.rule,
+      title: `The context given at gate ${ack.gate_id} has to be taken in by an agent that raised it`,
+      agents,
+      mode: 'any',
+      trigger_seq: ack.seq,
+      satisfied: after.length > 0,
+      satisfied_by: after.length ? after.map((e) => e.seq) : undefined,
+      overridden: acks.some((a) => a.rule === ack.rule && a.decision === 'override' && a.seq > ack.seq),
+    });
+  }
   for (const rule of spec.rules.filter((r) => r.require)) {
     const seqs = withoutAcceptedGaps(spec, rule, ruleTriggers(rule, envelopes).seqs, envelopes, acks);
     if (seqs.length === 0) continue;

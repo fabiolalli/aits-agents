@@ -4,17 +4,18 @@ import { randomUUID } from 'node:crypto';
 import { getSpec, matchPatterns, type Spec } from './spec.ts';
 import { validateEnvelope } from './validate.ts';
 import { DecisionLog, loadSigner, verifyLogFile, type LogAnchor, type LogEntry, type VerifyOptions, type VerifyResult } from './log.ts';
-import { computeGates, computeRequirements, rejectingRules, type GateAck, type GateState, type RecordedEnvelope, type RequirementState } from './rules.ts';
+import { computeGates, computeRequirements, rejectingRules, type GateAck, type GateState, type RecordedEnvelope, type RequirementState, type StartConditions } from './rules.ts';
 import { aggregateRuns, type AggregatedView } from './aggregate.ts';
 import { planGraph, requiredCoverage, type Plan } from './graph.ts';
 import { availableFamilies, loadConfig, type AitsConfig } from './config.ts';
 import { MemoryStore, embedderFor, type MemoryPrediction, type MemoryRecord } from './memory.ts';
 import { agentReliability, readCalibration } from './calibration.ts';
 import { applyCorrections, deriveFigures, type Correction } from './derive.ts';
-import { buildFraming, needsDepth, recommendedGraph, weightedTotals, type Framing, type FramingInput, type OptionScore } from './framing.ts';
+import { buildFraming, describeFraming, needsDepth, STATUS_QUO, recommendedGraph, weightedTotals, type Framing, type FramingInput, type OptionScore } from './framing.ts';
+import { evidenceIds, evidenceProblems, hollowOutput, isReason, readsAsRefusal, supportedShare } from './substance.ts';
 import { CONFIDENCE_ORDER, hashOf, minConfidence, slugify, type ConfidenceLevel } from './util.ts';
 
-export const ENGINE_VERSION = '3.2.0';
+export const ENGINE_VERSION = '3.3.0';
 
 export type Mode = 'supervised' | 'autonomous' | 'review';
 export type GateDecision = GateAck['decision'];
@@ -91,6 +92,8 @@ interface StartData extends Required<Pick<StartOptions, 'problem' | 'mode' | 'ta
   graph: string;
   engine_version: string;
   framing?: Framing;
+  /** Absent in runs started before 3.3, which are not asked to confirm their framing halfway. */
+  confirm_framing?: boolean;
 }
 
 /** Extracts a JSON object from raw agent output: a bare object, or the last fenced JSON block. */
@@ -158,13 +161,13 @@ export class Engine {
     const patterns = matchPatterns(this.spec, opts.problem).slice(0, 3);
     const learned = await this.memory.matchLearnedPatterns(opts.problem).catch(() => []);
     const recalled = await this.memory.recall(opts.problem, 3).catch(() => []);
-    const data: StartData = { run_id, problem: opts.problem, graph, mode: opts.mode ?? 'supervised', tags: opts.tags ?? [], include: opts.include ?? [], engine_version: ENGINE_VERSION, ...(framing ? { framing } : {}) };
+    const data: StartData = { run_id, problem: opts.problem, graph, mode: opts.mode ?? 'supervised', tags: opts.tags ?? [], include: opts.include ?? [], engine_version: ENGINE_VERSION, ...(framing ? { framing, confirm_framing: true } : {}) };
     const run = new Run(this, run_id);
     run.log.append('run_started', { ...data, plan, patterns, learned_patterns: learned, recalled, families_available: availableFamilies(this.config) });
     fs.writeFileSync(path.join(this.runsDir(), 'active'), run_id);
     const next: string[] = [];
     if (!framing) next.push('No framing was given: criteria, options, reversibility and stakes are not fixed, and the engine caps the confidence.');
-    for (const g of run.gates().filter((x) => x.status === 'open')) next.push(`Stop and present gate ${g.id} (${g.title}) to the human. Close it only with their decision.`);
+    for (const g of run.gates().filter((x) => x.status === 'open')) next.push(`Stop and present gate ${g.id} (${g.reason}) to the human before running any agent. Close it only with their decision.`);
     const due = this.memory.due();
     if (due.length) next.push(`${due.length} prediction(s) from past decisions have reached their date: ask the human what happened and record it.`);
     return { run_id, plan, patterns, learned_patterns: learned, recalled, families_available: availableFamilies(this.config), framing, open_gates: run.gates().filter((g) => g.status === 'open'), due_predictions: due.slice(0, 5), next };
@@ -255,13 +258,17 @@ export class Run {
     return closed ? ((closed.data as { status: 'completed' | 'aborted' }).status) : 'open';
   }
 
+  private startConditions(): StartConditions {
+    const { graph, framing, confirm_framing } = this.start();
+    return { shallow: graph === 'quick' && !!framing && needsDepth(framing), framing: framing && confirm_framing ? describeFraming(framing) : undefined };
+  }
+
   gates(): GateState[] {
-    const start = this.start();
-    return computeGates(this.spec, this.envelopes(), this.acks(), start.graph === 'quick' && !!start.framing && needsDepth(start.framing));
+    return computeGates(this.spec, this.envelopes(), this.acks(), this.startConditions());
   }
 
   requirements(): RequirementState[] {
-    return computeRequirements(this.spec, this.envelopes(), this.acks());
+    return computeRequirements(this.spec, this.envelopes(), this.acks(), this.startConditions());
   }
 
   private assertOpen() {
@@ -334,6 +341,11 @@ export class Run {
       const entry = this.log.append('envelope', { agent, status: 'invalid', envelope, content_hash, envelope_hash, errors: derived.errors, source });
       return this.result('invalid', entry.seq, agent, derived.errors);
     }
+    const hollow = hollowOutput(agent, (envelope.main_output ?? {}) as Record<string, unknown>);
+    if (hollow.length) {
+      const entry = this.log.append('envelope', { agent, status: 'invalid', envelope, content_hash, envelope_hash, errors: hollow, source });
+      return this.result('invalid', entry.seq, agent, hollow);
+    }
     const rejecting = rejectingRules(this.spec, agent, envelope);
     if (rejecting.length) {
       const errors = rejecting.map((r) => `${r.id}: ${r.title}`);
@@ -360,11 +372,11 @@ export class Run {
     const open_gates = this.gates().filter((g) => g.status === 'open');
     const unmet = this.requirements().filter((r) => !r.satisfied && !r.overridden);
     const next: string[] = [];
-    if (status === 'invalid') next.push(`Re-run ${agent} once, passing these schema errors as correction instructions. A second failure opens gate R7.`);
+    if (status === 'invalid') next.push(`Re-run ${agent} once, passing these errors as correction instructions. A second failure opens gate R7.`);
     if (status === 'rejected') next.push(`The envelope from ${agent} broke an inviolable rule and was not accepted.`);
     for (const g of open_gates.filter((x) => x.severity === 'blocking')) next.push(`Stop and present gate ${g.id} (${g.title}) to the human. Close it only with their decision.`);
     for (const g of open_gates.filter((x) => x.severity === 'advisory')) next.push(`Advisory ${g.id}: ${g.title}. Inform the human; it does not block the flow.`);
-    for (const r of unmet) next.push(`Rule ${r.rule} requires ${r.mode === 'any' ? 'one of' : 'all of'} [${r.agents.join(', ')}] after entry ${r.trigger_seq} before the synthesis.`);
+    for (const r of unmet) next.push(r.title.startsWith('The context') ? `${r.title}: run ${r.agents.join(' or ')} again with that context.` : `Rule ${r.rule} requires ${r.mode === 'any' ? 'one of' : 'all of'} [${r.agents.join(', ')}] after entry ${r.trigger_seq} before the synthesis.`);
     return { run_id: this.id, agent, status, seq, errors, open_gates, unmet_requirements: unmet, next };
   }
 
@@ -379,6 +391,15 @@ export class Run {
     if (gate.status !== 'open') throw new Error(`gate ${gateId} is already closed`);
     if (via === 'agent_relayed' && !opts.user_quote?.trim()) throw new Error('a relayed answer must include the human\'s own words in user_quote');
     if (decision === 'override' && !opts.justification?.trim()) throw new Error('an override needs a justification');
+    // What the orchestrator adds to a relayed answer is not the human's reason.
+    const said = via === 'agent_relayed' ? opts.user_quote : [opts.justification, opts.user_quote].filter(Boolean).join(' ');
+    const goesOn = decision === 'proceed' || decision === 'override';
+    if (via === 'agent_relayed' && goesOn && readsAsRefusal(opts.user_quote!)) throw new Error(`the quoted words ("${opts.user_quote!.trim()}") do not read as a yes: ask the human again and pass what they answer`);
+    if (goesOn && this.spec.rules.find((r) => r.id === gate.rule)?.needs_reason && !isReason(said)) throw new Error(`going on past ${gate.rule} (${gate.title}) takes a reason: ask the human why, and pass it in their words`);
+    if (decision === 'provide_context') {
+      if (gate.rule === 'R11') throw new Error('the framing of a run never changes: abort this run and start a new one with the corrected criteria, weights, options, reversibility or stakes');
+      if (!said?.trim()) throw new Error('provide_context needs the context itself');
+    }
     const entry = this.log.append('gate_response', { gate_id: gateId, rule: gate.rule, decision, via, justification: opts.justification, user_quote: opts.user_quote });
     if (decision === 'abort') this.close('aborted', opts.justification ?? opts.user_quote ?? 'aborted at gate ' + gateId);
     return { gate: { ...gate, status: 'closed' as const }, decision, seq: entry.seq, run_state: this.state() };
@@ -404,10 +425,12 @@ export class Run {
     const known = [...new Set(fams.filter((f): f is string => !!f))];
     const declared = fams.length > 0 && fams.every((f) => !!f);
     const policy = this.spec.policies.diversity;
+    const required = this.spec.graphs[this.start().graph]?.runs ?? policy.runs;
     const multi_run: DiversityState['multi_run'] = {};
     for (const a of policy.multi_run_agents) {
-      const n = accepted.filter((e) => e.agent === a).length;
-      if (n) multi_run[a] = { runs: n, required: policy.runs };
+      // A copy of an output, with another date or provenance, is not a second opinion.
+      const n = new Set(accepted.filter((e) => e.agent === a).map((e) => hashOf(e.envelope.main_output))).size;
+      if (n) multi_run[a] = { runs: n, required };
     }
     return { families: known, declared, monoculture: known.length <= 1, families_available: availableFamilies(this.engine.config), multi_run };
   }
@@ -476,7 +499,7 @@ export class Run {
   }
 
   /** Confidence computed by the engine: the weakest critical input, then the caps of the policy. */
-  engineConfidence(declared: ConfidenceLevel | undefined): { level: ConfidenceLevel; caps: string[] } {
+  engineConfidence(declared: ConfidenceLevel | undefined, chosen?: OptionScore): { level: ConfidenceLevel; caps: string[] } {
     const policy = this.spec.policies;
     const calibration = readCalibration(this.engine.memory);
     const caps: string[] = [];
@@ -504,7 +527,28 @@ export class Run {
       if (CONFIDENCE_ORDER[level] > CONFIDENCE_ORDER[cap]) level = cap;
       caps.push(`a human override waived a rule requirement: capped at ${cap}`);
     }
-    if (!this.start().framing) {
+    const { framing, confirm_framing } = this.start();
+    const short = Object.entries(div.multi_run).filter(([, r]) => r.runs < r.required);
+    if (short.length) {
+      const cap = policy.confidence.cap_on_missing_runs;
+      if (CONFIDENCE_ORDER[level] > CONFIDENCE_ORDER[cap]) level = cap;
+      caps.push(`fewer independent runs than required (${short.map(([a, r]) => `${a} ${r.runs} of ${r.required}`).join(', ')}): capped at ${cap}`);
+    }
+    if (framing && chosen) {
+      const share = supportedShare(framing, chosen);
+      if (share < 0.5) {
+        const cap = share > 0 ? policy.confidence.cap_on_judgment : 'low';
+        if (CONFIDENCE_ORDER[level] > CONFIDENCE_ORDER[cap]) level = cap;
+        caps.push(`${Math.round((1 - share) * 100)}% of the weight of the chosen option rests on judgment, not on an output: capped at ${cap}`);
+      }
+    }
+    const first = this.envelopes()[0]?.seq ?? Infinity;
+    if (confirm_framing && this.acks().some((a) => a.rule === 'R11' && a.seq > first)) {
+      const cap = policy.confidence.cap_without_framing;
+      if (CONFIDENCE_ORDER[level] > CONFIDENCE_ORDER[cap]) level = cap;
+      caps.push(`the human confirmed the criteria after the analysis had begun: capped at ${cap}`);
+    }
+    if (!framing) {
       const cap = policy.confidence.cap_without_framing;
       if (CONFIDENCE_ORDER[level] > CONFIDENCE_ORDER[cap]) level = cap;
       caps.push(`criteria and options were not fixed before the analysis: capped at ${cap}`);
@@ -537,9 +581,10 @@ export class Run {
     }
     const main = envelope!.main_output as Record<string, unknown>;
     const declared = ((main.confidence_level as { overall?: ConfidenceLevel } | undefined)?.overall ?? (envelope!.confidence as { level?: ConfidenceLevel }).level) as ConfidenceLevel;
-    const { level, caps } = this.engineConfidence(declared);
     const framing = this.start().framing;
-    const option_totals = framing ? weightedTotals(framing, (main.option_comparison as OptionScore[]) ?? []).totals : undefined;
+    const comparison = (main.option_comparison as OptionScore[] | undefined) ?? [];
+    const { level, caps } = this.engineConfidence(declared, comparison.find((o) => o.option_id === (main.decision as { option_id?: string }).option_id));
+    const option_totals = framing ? weightedTotals(framing, comparison).totals : undefined;
     const diversity = this.diversity();
     this.log.append('synthesis_accepted', { envelope, envelope_hash: hashOf(envelope), declared_confidence: declared, engine_confidence: level, caps, diversity, ...(option_totals ? { option_totals } : {}), ...(opts.asOf ? { as_of: opts.asOf } : {}) });
     const record = this.buildMemoryRecord(envelope!, level, diversity);
@@ -549,10 +594,17 @@ export class Run {
     return { result, record };
   }
 
+  /** What a score can rest on: the items of the accepted outputs and the answers of the human. */
+  private evidence(): Set<string> {
+    const known = new Set(this.acks().map((a) => `human:${a.gate_id}`));
+    for (const e of this.envelopes()) if (e.status === 'accepted' && e.agent !== 'meta-orchestrator') evidenceIds(e.agent, e.envelope.main_output, known);
+    return known;
+  }
+
   /** What a schema cannot check on the synthesis: dates in the future, and a choice consistent with the criteria. */
   private closingProblems(envelope: Record<string, unknown>, asOf?: string): string[] {
     const out: string[] = [];
-    const main = envelope.main_output as { follow_up: { review_date: string }; decision: { option_id?: string; why_not_top?: string }; option_comparison?: OptionScore[] };
+    const main = envelope.main_output as { follow_up: { review_date: string }; decision: { type: string; option_id?: string; why_not_top?: string }; option_comparison?: OptionScore[] };
     const today = asOf ?? new Date().toISOString().slice(0, 10);
     if (main.follow_up.review_date <= today) out.push(`follow_up.review_date ${main.follow_up.review_date} is not in the future`);
     const framing = this.start().framing;
@@ -560,7 +612,9 @@ export class Run {
     if (!main.option_comparison?.length) return [...out, 'option_comparison is missing: score every option on the criteria fixed at the start'];
     const { totals, errors } = weightedTotals(framing, main.option_comparison);
     out.push(...errors);
+    out.push(...evidenceProblems(framing, main.option_comparison, this.evidence()));
     const chosen = main.decision.option_id;
+    if (chosen === STATUS_QUO && ['go', 'conditional_go'].includes(main.decision.type)) out.push(`decision.type ${main.decision.type} contradicts the option chosen: doing nothing is no_go or defer`);
     if (!chosen) out.push('decision.option_id is missing: name the option chosen');
     else if (!totals.some((t) => t.option_id === chosen)) out.push(`decision.option_id ${chosen} is not in option_comparison`);
     else if (!errors.length && totals.find((t) => t.option_id === chosen)!.total < totals[0].total && !main.decision.why_not_top?.trim()) {

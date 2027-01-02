@@ -63,3 +63,8 @@ confidence:
   cap_on_unresolved_advisory: high
   # Criteria, options, reversibility and stakes were not fixed before the agents ran.
   cap_without_framing: medium
+  # An agent that has to run several times produced fewer different outputs than the graph asks for.
+  cap_on_missing_runs: medium
+  # Less than half of the criteria weight of the chosen option rests on something an agent reported.
+  # When nothing does, the cap is low.
+  cap_on_judgment: medium

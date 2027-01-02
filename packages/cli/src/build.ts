@@ -302,6 +302,9 @@ Declared in \`rules.yaml\` and checked by the engine:
 - R7 A second schema failure of the same agent requires a human decision.
 - R8 Any agent can raise a blocking gate through \`hitl_flags\`.
 - R9 Taking the quick path for an irreversible or high-stakes decision requires a human decision.
+- R10 A "do not proceed" from Critical-Validator requires a human decision, with a reason. So does R6.
+- R11 The human confirms criteria, weights, options, reversibility and stakes before any agent runs.
+- R12 A risk with the highest impact requires a human decision even when it is rare.
 
 A high-impact gap opens a gate only if some plausible answer would change the choice, and one human answer covers the same gap when later outputs report it again.
 

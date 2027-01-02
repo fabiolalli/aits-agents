@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { Engine, ENGINE_VERSION, exportRun, generateSigningKey, planGraph, readLog, sendOtlp, toOtlp, validateEnvelope, verifyLog, writeCalibration, extractEnvelope, type GateDecision } from '@fabiolalli/aits-core';
+import { Engine, ENGINE_VERSION, exportRun, generateSigningKey, planGraph, sendOtlp, toOtlp, validateEnvelope, verifyLogFile, writeCalibration, extractEnvelope, type GateDecision } from '@fabiolalli/aits-core';
 import { projectDir, publicKeysFor } from './common.ts';
 
 const HELP = `aits ${ENGINE_VERSION} — AITS engine
@@ -16,7 +16,8 @@ Runs
   aits aggregate <agent> [--run <id>]
   aits synthesize <file|-> [--run <id>] [--as-of <date>]   --as-of only to replay past decisions; it is logged
   aits runs
-  aits verify [--run <id>] [--file <log.jsonl>]
+  aits verify [--run <id>] [--file <log.jsonl>] [--head <hash>] [--allow-unsigned]
+                                              --head: a log head noted earlier, to detect removed entries
   aits export [--run <id>] [--out <dir>] [--otel]
 
 Memory and calibration
@@ -68,6 +69,15 @@ async function readInput(src: string | undefined): Promise<string> {
   }
   return fs.readFileSync(src, 'utf8');
 }
+
+/** One damaged log must not hide the other runs. */
+const stateOf = (e: Engine, id: string) => {
+  try {
+    return e.open(id).state();
+  } catch {
+    return 'damaged';
+  }
+};
 
 const out = (v: unknown) => console.log(typeof v === 'string' ? v : JSON.stringify(v, null, 2));
 
@@ -130,12 +140,14 @@ export async function main(argv: string[]) {
       return out(await engine().open(runId).synthesize(await readInput(pos[0]), { asOf: str(flags['as-of']) }));
     case 'runs': {
       const e = engine();
-      return out(e.listRuns().map((id) => ({ id, state: e.open(id).state(), active: id === e.activeRunId() })));
+      return out(e.listRuns().map((id) => ({ id, state: stateOf(e, id), active: id === e.activeRunId() })));
     }
     case 'verify': {
       const e = engine();
       const file = str(flags.file);
-      const r = verifyLog(readLog(file ?? e.open(runId).log.file), publicKeysFor(e));
+      const head = str(flags.head);
+      const opts = { allowUnsigned: !!flags['allow-unsigned'], anchors: head ? [{ hash: head, source: '--head' }] : [] };
+      const r = file ? verifyLogFile(file, publicKeysFor(e), opts) : e.open(runId).verify(publicKeysFor(e), opts);
       out(r);
       if (!r.ok) process.exitCode = 1;
       return;
@@ -162,7 +174,7 @@ export async function main(argv: string[]) {
       return out(engine().memory.due());
     case 'calibrate': {
       const e = engine();
-      return out(writeCalibration(e.memory, e.spec.policies.calibration.min_resolved_for_adjustment));
+      return out(writeCalibration(e.memory, e.spec.policies.calibration.min_resolved_for_adjustment, e.spec.policies.calibration.min_decisions_for_adjustment));
     }
     case 'patterns': {
       const m = engine().memory;
@@ -183,7 +195,7 @@ export async function main(argv: string[]) {
       }
       if (pos[0] === 'import') {
         const result = await e.memory.importBundle(JSON.parse(await readInput(pos[1])));
-        const calibration = writeCalibration(e.memory, e.spec.policies.calibration.min_resolved_for_adjustment);
+        const calibration = writeCalibration(e.memory, e.spec.policies.calibration.min_resolved_for_adjustment, e.spec.policies.calibration.min_decisions_for_adjustment);
         if (result.invalid.length) process.exitCode = 1;
         return out({ ...result, resolved_predictions: calibration.resolved, pending_predictions: calibration.pending });
       }

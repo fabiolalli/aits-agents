@@ -59,17 +59,24 @@ export function matchingItems(sel: Selector, envelope: unknown): Record<string, 
     .filter((i) => has(i, (sel.value ?? {}) as Record<string, unknown>) && !(sel.unless && has(i, sel.unless)));
 }
 
-const gapTokens = (s: string) => new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 2));
-/** Two descriptions of one gap. Strict on purpose: when in doubt the gate is asked again. */
+/** Words that say a gap exists, not what it is about. */
+const GAP_FILLER = new Set('the and for are was has have its our that this with from missing unknown unavailable available lacking lack data information figure figures yet still been about del della dello dei delle degli dal dalla nel nella per con che sono manca mancano mancante mancanti dato dati informazione informazioni sconosciuto sconosciuta ignoto ignota disponibile disponibili ancora sul sulla sui sulle una uno gli'.split(' '));
+const gapTokens = (s: string) => new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => (t.length > 2 || /\d/.test(t)) && !GAP_FILLER.has(t)));
+const NEGATION = new Set(['not', 'without', 'non', 'senza', 'nor', 'never', 'mai', 'nessun', 'nessuna']);
+/**
+ * True when `b` describes the gap the human already accepted as `a`. Strict on purpose: when in doubt
+ * the gate is asked again. A word of `a` that is not in `b` may be the very thing that tells two gaps
+ * apart ("enterprise customers", "SMB customers"), so none may be lost.
+ */
 export function sameGap(a: string, b: string): boolean {
   if (a.trim().toLowerCase() === b.trim().toLowerCase()) return true;
   const ta = gapTokens(a), tb = gapTokens(b);
   if (Math.min(ta.size, tb.size) < 3) return false;
-  let inter = 0;
-  for (const t of ta) if (tb.has(t)) inter++;
+  for (const t of ta) if (!tb.has(t)) return false;
+  for (const t of tb) if (!ta.has(t) && NEGATION.has(t)) return false;
   // A figure that appears on one side only may well be a different gap.
   const numbers = (s: Set<string>) => [...s].filter((t) => /\d/.test(t)).sort().join();
-  return numbers(ta) === numbers(tb) && inter / Math.max(ta.size, tb.size) >= 0.6;
+  return numbers(ta) === numbers(tb) && ta.size / tb.size >= 0.6;
 }
 
 const gapsOf = (rule: RuleSpec, e: RecordedEnvelope): string[] =>

@@ -74,7 +74,7 @@ export interface Policies {
   };
   validation: { max_failures_per_agent: number };
   derivation: { severity_levels: { medium: number; high: number; critical: number }; probability_tolerance: number };
-  calibration: { min_resolved_for_adjustment: number; probability_score_map: Record<string, number> };
+  calibration: { min_resolved_for_adjustment: number; min_decisions_for_adjustment: number; probability_score_map: Record<string, number> };
   confidence: { cap_on_human_override: 'high' | 'medium' | 'low'; cap_on_unresolved_advisory: 'high' | 'medium' | 'low'; cap_without_framing: 'high' | 'medium' | 'low' };
 }
 

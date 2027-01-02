@@ -1,6 +1,6 @@
 # AITS — Adaptive Intelligence Thinking System
 
-**Version 3.1.0** · by [Fabio Lalli](https://github.com/fabiolalli) · Website: [aits.fabiolalli.com](https://aits.fabiolalli.com/en) (English and Italian: docs, install guide and an [interactive demo](https://aits.fabiolalli.com/en/demo))
+**Version 3.2.0** · by [Fabio Lalli](https://github.com/fabiolalli) · Website: [aits.fabiolalli.com](https://aits.fabiolalli.com/en) (English and Italian: docs, install guide and an [interactive demo](https://aits.fabiolalli.com/en/demo))
 
 **[Add AITS Decisions to Claude](https://claude.ai/customize/plugins/id/62a90706-e446-46c8-be21-4f48530ed970%40anthropic-plugin-directory?via=directory)**: the text-only edition, listed in Claude's plugin directory. For the engine that enforces the rules, see [Installation](#installation).
 
@@ -76,6 +76,12 @@ The memory also becomes portable. On claude.ai, through an API or in any tempora
 3.1 comes from two sources: the limits seen in the first real sessions, and a comparison with other open decision systems. In the sessions one quick decision had raised twelve gates, ten of them on a single gap; now one human answer covers the same gap in later outputs, and a gap that would not change the choice opens no gate. Testing the engine showed that it validated the format of the numbers and not the numbers: a severity written too low was enough to miss rule R3. It now recomputes them.
 
 From other projects come four ideas: criteria fixed before the options are judged, with doing nothing always among them ([bakeoff](https://github.com/CoriChui/bakeoff)); depth chosen from reversibility and stakes (bakeoff, [Council of High Intelligence](https://github.com/0xNyk/council-of-high-intelligence)); information valued by whether it would change the decision, and a measured comparison with a model that uses no method ([Skills for Decision Making](https://github.com/romainsimon/skills-for-decision-making)); stop criteria with an owner and a date (Council of High Intelligence).
+
+### Version 3.2 — a log that holds under pressure (January 2027)
+
+3.2 comes from an attempt to break the engine on purpose. Two agents finishing within a few hundredths of a second could write the same position of the log, and the decision was closed on a broken chain. A signed log rewritten without signatures passed the check, and so did one with its last lines removed. A crash in the middle of a write made the run unreadable. An agent whose predictions had all come true was marked unreliable. All of this is fixed, and every attack stays in `packages/core/test/stress.test.ts`.
+
+The same exercise found limits that are still open, because they concern the substance of a decision and not its record. They are listed under [Known limits](#known-limits).
 
 ### Where it is going
 
@@ -252,7 +258,7 @@ A human answers a gate with `proceed`, `provide_context`, `override` (waives the
 
 ## Engine confidence
 
-The confidence reported to the user is computed by the engine, not declared by the model: the weakest confidence among critical inputs, lowered to `low` for an agent whose past forecasts do not beat the base rate, capped at `medium` when all outputs come from one model family (or families are not declared), capped at `medium` after a human override, and capped at `medium` when the decision was not framed at the start. The report shows the declared and the computed confidence side by side, with the reasons.
+The confidence reported to the user is computed by the engine, not declared by the model: the weakest confidence among critical inputs, lowered to `low` for an agent whose past forecasts do not beat the base rate and are more wrong than their own probabilities allow (from 20 resolved predictions in at least 5 decisions), capped at `medium` when all outputs come from one model family (or families are not declared), capped at `medium` after a human override, and capped at `medium` when the decision was not framed at the start. The report shows the declared and the computed confidence side by side, with the reasons.
 
 ---
 
@@ -261,7 +267,7 @@ The confidence reported to the user is computed by the engine, not declared by t
 - `aits recall "<query>"` finds similar past decisions by meaning, not by tag.
 - Every closed decision stores its predictions: the ones agents declare, plus the risks of severity ≥ 10 and the scenario probabilities.
 - `aits due` lists the predictions whose date has passed and that nobody has scored yet.
-- `aits outcome <decision> <prediction> 0|1` records what happened; `aits calibrate` reports Brier score, skill over the base rate and reliability by agent, model family and tier. From 20 resolved predictions per agent the engine fits a recalibration.
+- `aits outcome <decision> <prediction> 0|1` records what happened; `aits calibrate` reports Brier score, skill over the base rate and reliability by agent, model family and tier. From 20 resolved predictions per agent, in at least 5 decisions, the engine fits a recalibration.
 - `aits patterns scan` proposes new archetypes from clusters of three or more similar decisions; a human approves or rejects them.
 - `aits memory export --out <file>` writes a portable bundle of decisions, predictions with outcomes and reviewed patterns; `aits memory import <file>` merges it into another memory. Records are matched by id, missing outcomes are filled in, conflicting outcomes are reported and never overwritten, vectors and calibration are rebuilt with the local embedder.
 
@@ -275,7 +281,24 @@ The engine makes no network call by default. It contacts a server in two cases o
 
 ## Governance export
 
-`aits export` writes `report.md`, `envelopes.json`, `log.jsonl`, `verification.json` and `trace.otlp.json` (OpenTelemetry GenAI conventions, structure and hashes only, no content). `aits export --otel` also sends the trace to a collector. With `aits keys generate` and `signing.key` in the configuration, every log entry is signed with your Ed25519 key. The report includes an evidence table for oversight and record-keeping duties, worded as support for, not proof of, compliance.
+`aits export` writes `report.md`, `envelopes.json`, `log.jsonl`, `verification.json` and `trace.otlp.json` (OpenTelemetry GenAI conventions, structure and hashes only, no content). `aits export --otel` also sends the trace to a collector. With `aits keys generate` and `signing.key` in the configuration, every log entry is signed with your Ed25519 key.
+
+`aits verify` recomputes the chain and checks that nothing is missing: when a signing key is configured every entry must be signed, and the log must reach the head recorded next to it and, once the decision is closed, the one saved in memory. Those copies live on the same machine, so someone who can rewrite all of them can still hide a change: for a check that does not depend on them, note the log head printed at the end of a decision somewhere else and run `aits verify --head <hash>`. For a run started before you set up signing, use `--allow-unsigned`.
+
+The report includes an evidence table for oversight and record-keeping duties, worded as support for, not proof of, compliance.
+
+---
+
+## Known limits
+
+The engine checks that a decision was taken by the rules. It does not check that it is a good one, and some of its checks still rest on what the model declares:
+
+- Outputs with no facts or no risks are accepted when their format is right
+- When the client cannot ask the human directly, the model reports the answer to a gate: the engine records it as `agent_relayed` but cannot tell whether it is faithful
+- Criteria, weights, reversibility and stakes are not confirmed by a human before the analysis starts
+- Context given at a gate does not force any agent to run again
+- Fewer independent runs than the policy asks for are reported but do not lower the confidence
+- There is no evidence yet that the method improves decisions: the eval harness holds one synthetic case
 
 ---
 
@@ -345,7 +368,7 @@ MIT. See [`LICENSE`](./LICENSE).
 ## Links
 
 - **Website**: [aits.fabiolalli.com](https://aits.fabiolalli.com/en) · [versione italiana](https://aits.fabiolalli.com) · [demo](https://aits.fabiolalli.com/en/demo)
-- **Release notes**: [v3.1.0](https://github.com/fabiolalli/aits-agents/releases/tag/v3.1.0) · [CHANGELOG](./CHANGELOG.md)
+- **Release notes**: [v3.2.0](https://github.com/fabiolalli/aits-agents/releases/tag/v3.2.0) · [CHANGELOG](./CHANGELOG.md)
 - **The story of the project** (Italian): [AITS 3.0.1: come un libro sui sei cappelli è diventato un motore per decidere con l'AI](https://fabiolalli.com/2026/11/07/aits-3-0-1-come-un-libro-sui-sei-cappelli-e-diventato-un-motore-per-decidere-con-lai/)
 - **Author**: [Fabio Lalli](https://www.fabiolalli.com) · [GitHub](https://github.com/fabiolalli)
 - **Origin book**: *La mente adattiva. Pensare insieme alle macchine* (Fabio Lalli, Egea, 2025), the theoretical foundation this repository implements ([about the book](https://fabiolalli.com/2025/10/03/la-mente-adattiva-pensare-insieme-alle-macchine/))

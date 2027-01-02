@@ -2,6 +2,7 @@ import { median } from './util.ts';
 
 type Env = Record<string, unknown>;
 type Obj = Record<string, unknown>;
+const RISK_LEVELS = ['low', 'medium', 'high', 'critical'];
 
 export interface MinorityPosition {
   kind: string;
@@ -48,14 +49,17 @@ function distribution(values: string[]): Record<string, number> {
   return out;
 }
 
-function majority(dist: Record<string, number>): string | undefined {
-  return Object.entries(dist).sort((a, b) => b[1] - a[1])[0]?.[0];
+/** The position held by most runs, or null when two are tied: the order of arrival decides nothing. */
+function majority(dist: Record<string, number>): string | null {
+  const [first, second] = Object.entries(dist).sort((a, b) => b[1] - a[1]);
+  return first && first[1] !== second?.[1] ? first[0] : null;
 }
 
 /**
  * Combines independent runs of the same agent without letting them debate:
  * numbers are aggregated by median, positions by count, and every position held by
  * fewer than `threshold` of the runs goes to the minority report instead of disappearing.
+ * When positions are tied there is no consensus (null) and all of them are reported.
  */
 export function aggregateRuns(agent: string, envelopes: Env[], threshold = 0.5): AggregatedView {
   const runs = envelopes.length;
@@ -63,6 +67,11 @@ export function aggregateRuns(agent: string, envelopes: Env[], threshold = 0.5):
   const consensus: Record<string, unknown> = {};
   const minority: MinorityPosition[] = [];
   const share = (n: number) => n / Math.max(runs, 1);
+  /** Every position below the threshold, and every tied one when no position prevails. */
+  const dissent = (kind: string, dist: Record<string, number>) => {
+    const top = majority(dist);
+    for (const [position, n] of Object.entries(dist)) if (runs > 1 && position !== top && (top === null || share(n) < threshold)) minority.push({ kind, position, held_by_runs: n, of_runs: runs });
+  };
   const main = (e: Env) => (e.main_output ?? {}) as Obj;
 
   const confidences = envelopes.map((e) => ((e.confidence as Obj | undefined)?.level as string) ?? 'unknown');
@@ -73,12 +82,13 @@ export function aggregateRuns(agent: string, envelopes: Env[], threshold = 0.5):
     const dist = distribution(recs);
     consensus.recommendation = majority(dist);
     consensus.recommendation_distribution = dist;
-    for (const [r, n] of Object.entries(dist)) if (runs > 1 && share(n) < threshold) minority.push({ kind: 'recommendation', position: r, held_by_runs: n, of_runs: runs });
+    dissent('recommendation', dist);
   }
 
   if (agent === 'critical-validator') {
     const levels = envelopes.map((e) => main(e).overall_risk_level as string).filter(Boolean);
-    consensus.overall_risk_level = majority(distribution(levels));
+    // On a tie the higher level stands: runs that disagree on a risk are no reason to lower it.
+    consensus.overall_risk_level = majority(distribution(levels)) ?? RISK_LEVELS.filter((l) => levels.includes(l)).at(-1) ?? null;
     consensus.overall_risk_level_distribution = distribution(levels);
     const items = envelopes.flatMap((e, run) => ((main(e).risk_map as Obj[]) ?? []).map((item) => ({ run, item })));
     const clusters = cluster(items, (r) => (r.category && r.driver ? `${r.category}|${r.driver}` : ''), (r) => String(r.risk ?? ''));
@@ -116,7 +126,7 @@ export function aggregateRuns(agent: string, envelopes: Env[], threshold = 0.5):
       const dist = distribution(postures);
       consensus.strategic_posture = majority(dist);
       consensus.strategic_posture_distribution = dist;
-      for (const [p, n] of Object.entries(dist)) if (runs > 1 && share(n) < threshold) minority.push({ kind: 'strategic_posture', position: p, held_by_runs: n, of_runs: runs });
+      dissent('strategic_posture', dist);
     }
   }
 
@@ -126,7 +136,7 @@ export function aggregateRuns(agent: string, envelopes: Env[], threshold = 0.5):
       const dist = distribution(picks);
       consensus.recommended_option = majority(dist);
       consensus.recommended_option_distribution = dist;
-      for (const [p, n] of Object.entries(dist)) if (runs > 1 && share(n) < threshold) minority.push({ kind: 'recommended_option', position: p, held_by_runs: n, of_runs: runs });
+      dissent('recommended_option', dist);
     }
     const rob = envelopes.flatMap((e) => ((main(e).robustness_ranking as Obj[]) ?? []).map((r) => [r.option_id as string, r.robustness_level as string] as const));
     const byOption: Record<string, Record<string, number>> = {};

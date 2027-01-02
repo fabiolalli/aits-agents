@@ -1,6 +1,6 @@
 [
   {
-    "seq": 1,
+    "seq": 2,
     "agent": "analytical",
     "envelope": {
       "agent": "analytical",
@@ -55,7 +55,7 @@
     "source": "orchestrator"
   },
   {
-    "seq": 2,
+    "seq": 3,
     "agent": "critical-validator",
     "envelope": {
       "agent": "critical-validator",
@@ -113,7 +113,7 @@
     "source": "orchestrator"
   },
   {
-    "seq": 3,
+    "seq": 4,
     "agent": "critical-validator",
     "envelope": {
       "agent": "critical-validator",
@@ -171,7 +171,7 @@
     "source": "orchestrator"
   },
   {
-    "seq": 4,
+    "seq": 5,
     "agent": "optimizer",
     "envelope": {
       "agent": "optimizer",
@@ -204,7 +204,7 @@
     "source": "orchestrator"
   },
   {
-    "seq": 5,
+    "seq": 6,
     "agent": "ethical-governance",
     "envelope": {
       "agent": "ethical-governance",
@@ -263,7 +263,7 @@
     "source": "orchestrator"
   },
   {
-    "seq": 6,
+    "seq": 7,
     "agent": "predictive-strategic",
     "envelope": {
       "agent": "predictive-strategic",

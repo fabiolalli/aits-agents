@@ -33,6 +33,8 @@ export interface RuleSpec {
   when: { any?: Selector[]; all?: Selector[] };
   reject?: boolean;
   gate?: 'blocking' | 'advisory';
+  /** Going on past this gate takes a reason, not just a yes. */
+  needs_reason?: boolean;
   /** A human answer on one of these rules also covers the same gap when a later output reports it again. */
   covers_same_gap_as?: string[];
   require?: { agents: string[]; mode?: 'any' | 'all'; where?: Selector };
@@ -51,6 +53,8 @@ export interface GraphSpec {
   id: string;
   title: string;
   description?: string;
+  /** Independent runs asked of the multi-run agents, when the graph wants fewer than the policy. */
+  runs?: number;
   nodes: GraphNode[];
 }
 
@@ -75,7 +79,7 @@ export interface Policies {
   validation: { max_failures_per_agent: number };
   derivation: { severity_levels: { medium: number; high: number; critical: number }; probability_tolerance: number };
   calibration: { min_resolved_for_adjustment: number; min_decisions_for_adjustment: number; probability_score_map: Record<string, number> };
-  confidence: { cap_on_human_override: 'high' | 'medium' | 'low'; cap_on_unresolved_advisory: 'high' | 'medium' | 'low'; cap_without_framing: 'high' | 'medium' | 'low' };
+  confidence: { cap_on_human_override: 'high' | 'medium' | 'low'; cap_on_unresolved_advisory: 'high' | 'medium' | 'low'; cap_without_framing: 'high' | 'medium' | 'low'; cap_on_missing_runs: 'high' | 'medium' | 'low'; cap_on_judgment: 'high' | 'medium' | 'low' };
 }
 
 export interface Spec {

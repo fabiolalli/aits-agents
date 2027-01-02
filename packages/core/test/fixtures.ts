@@ -59,7 +59,7 @@ export const critical = (opts: { severity?: number; recommendation?: string; lev
   );
 
 export const optimizer = (opts: { recommendation?: string; level?: Level; provenance?: Prov } = {}) =>
-  envelope('optimizer', { business_case: { option_id: 'o1' }, recommendation: opts.recommendation ?? 'proceed_with_sequencing' }, opts);
+  envelope('optimizer', { business_case: { option_id: 'o1', net_value: { value: 120000, unit: 'EUR/year', confidence: 'medium' } }, recommendation: opts.recommendation ?? 'proceed_with_sequencing' }, opts);
 
 const dim = { status: 'clear', reasoning: 'fine' };
 export const ethical = (opts: { redLine?: boolean; arbitrating?: boolean; level?: Level; provenance?: Prov } = {}) =>

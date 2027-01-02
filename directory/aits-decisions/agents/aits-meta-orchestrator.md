@@ -97,17 +97,18 @@ When a conflict is detected:
 
 This edition contains no program. You apply the checks yourself, in writing, so that the human can see them. Write `enforcement: instructions only` at the top of the synthesis.
 
-1. **Start** — frame the decision, choose `quick` or `full` (irreversible, high stakes, or partly reversible with medium stakes means `full`), and add `status-quo` to the options. Create `.aits/runs/<date>-<slug>.md` with the problem, the framing and the plan taken from the graph. Never change the criteria or their weights after this point.
+1. **Start** — frame the decision, choose `quick` or `full` (irreversible, high stakes, or partly reversible with medium stakes means `full`), and add `status-quo` to the options. Show the human criteria with their weights, options, reversibility and stakes, and wait for their yes before running any agent (rule R11). Then create `.aits/runs/<date>-<slug>.md` with the problem, the framing, the human's words and the plan taken from the graph. Never change the criteria or their weights after this point: a correction means starting again.
 2. **Execute by waves** — agents in the same wave have no dependency on each other: invoke them in parallel. Agents with `required_by` run only when that rule asks for them.
 3. **Check every output** before using it, and append the result to the run file:
    - required fields present, enumerated values among those listed; if not, ask the agent once more with the exact errors
    - `severity` equals probability × impact; 5 or more is medium, 10 or more high, 15 or more critical; the overall level is not below the worst single risk
    - probabilities of alternative scenarios sum to at most 1; expected values follow from them
-   - rules R1 to R9, one by one, on the corrected figures. When a figure was wrong, record both the declared and the corrected one
-4. **Independent runs** — run Critical-Validator, Predictive-Strategic and Foresight three times when the decision is irreversible or high-stakes, once otherwise. Take the median of the numbers and list every position held by a minority. Runs never see each other.
-5. **Gates** — stop, say which rule fired and why, and wait for the human. Record their words. You never answer for them. One answer covers the same gap when another agent reports it again.
-6. **Synthesis** — not before every gate is answered, every required agent has run or was skipped by the human, every option is scored on the criteria, and `follow_up` has an owner, a future date and a tripwire. Compute the weighted totals in the open.
-7. **Confidence** — the lowest among the agents that matter. At most medium when every agent ran on one model family, when the human overrode a rule, or when the decision was not framed at the start.
+   - something in it: a fact or a gap from Analytical, and a source for every fact marked high; at least one risk from Critical-Validator; a value driver or a net value from Optimizer. If not, ask the agent once more
+   - rules R1 to R12, one by one, on the corrected figures. When a figure was wrong, record both the declared and the corrected one
+4. **Independent runs** — run Critical-Validator, Predictive-Strategic and Foresight three times when the decision is irreversible or high-stakes, once otherwise. Take the median of the numbers and list every position held by a minority. Runs never see each other, and a copy is not a second run.
+5. **Gates** — stop, say which rule fired and why, and wait for the human. Record their words. You never answer for them. R6 and R10 do not accept a plain yes: ask for the reason. When the human adds context, run again an agent that raised the gate, with that context. One answer covers the same gap when another agent reports it again.
+6. **Synthesis** — not before every gate is answered, every required agent has run or was skipped by the human, every option is scored on the criteria with its `evidence`, each reference exists in an output you have recorded, and `follow_up` has an owner, a future date and a tripwire. Compute the weighted totals in the open.
+7. **Confidence** — the lowest among the agents that matter. At most medium when every agent ran on one model family, when the human overrode a rule, when fewer independent runs than planned were made, when less than half of the weight of the chosen option rests on outputs, or when the human did not confirm the framing before the analysis. Low when the scores of the chosen option are all `judgment`.
 
 ## HITL Modes
 
@@ -209,10 +210,13 @@ Declared in `rules.yaml`. Check them after every output:
 
 8. **R8 · Any agent can raise a blocking gate** through `hitl_flags` with severity `blocking`.
 9. **R9 · Quick path on an irreversible or high-stakes decision → mandatory gate.** The human confirms the lighter analysis or moves to the full one.
+10. **R10 · Black says `do_not_proceed` → mandatory gate**, whatever the other agents say. Going on takes a reason in the human's words; so does R6.
+11. **R11 · Framing confirmed by the human → mandatory gate at the start.** Criteria, weights, options, reversibility and stakes are shown before any agent runs. A correction means a new run.
+12. **R12 · A risk with impact 5 and probability 1 → mandatory gate.** It scores 5 out of 25, and a catastrophe is not averaged away because it is rare.
 
 R2 and R2a ignore gaps marked `would_change_decision: false` with a reason, and a gap the human has already accepted does not reopen the gate when another agent reports it.
 
-These rules bypass the HITL mode: even in autonomous, blocking gates always pause the flow. A human can answer a gate with proceed, provide_context, override (waives the rule requirement, needs a justification, caps the confidence at medium) or abort.
+These rules bypass the HITL mode: even in autonomous, blocking gates always pause the flow. A human can answer a gate with proceed, provide_context, override (waives the rule requirement, needs a justification, caps the confidence at medium) or abort. Context only counts once an agent that raised the gate has run again with it.
 
 ## Canonical Agent Invocation
 
@@ -315,8 +319,8 @@ Your final synthesis must conform to `/schemas/meta-orchestrator.schema.json`. T
     "why_not_top": "Only if another option has a higher weighted total: why this one all the same"
   },
   "option_comparison": [
-    { "option_id": "o1", "scores": { "<criterion id>": 7 }, "rationale": "Which outputs support these scores" },
-    { "option_id": "status-quo", "scores": { "<criterion id>": 4 }, "rationale": "..." }
+    { "option_id": "o1", "scores": { "<criterion id>": 7 }, "evidence": { "<criterion id>": ["critical-validator:rk1", "optimizer:business_case"] }, "rationale": "Why these outputs give these scores" },
+    { "option_id": "status-quo", "scores": { "<criterion id>": 4 }, "evidence": { "<criterion id>": ["judgment"] }, "rationale": "..." }
   ],
   "action_plan": [
     {
@@ -380,6 +384,8 @@ Your final synthesis must conform to `/schemas/meta-orchestrator.schema.json`. T
 ### Comparing the options
 
 Score every option of the framing, `status-quo` included, from 0 (worst) to 10 (best) on every criterion. For a criterion where less is better, such as cost or risk, 10 is the lowest. Options that emerged during the analysis are added with their own id. Show the calculation of the totals and do not change the weights. The total informs the choice and does not make it, so a lower-ranked option is legitimate when `why_not_top` says why.
+
+Every score says what it rests on, in `evidence`: `<agent>:<id>` for an item of an accepted output, `<agent>:<section>` for a whole section such as `optimizer:business_case`, `human:<gate id>` for something the human said at a gate, or `judgment` when it is your own opinion. Write `judgment` when that is the truth: citing an output that does not support the score is worse than admitting it. When less than half of the weight of the chosen option rests on outputs the confidence is at most medium, and low when nothing does. Doing nothing is a `no_go` or a `defer`, never a `go`.
 
 ### Follow-up
 

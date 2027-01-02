@@ -276,7 +276,8 @@ describe('gaps', () => {
 
 describe('framing and follow-up', () => {
   const framing = { criteria: [{ id: 'value', name: 'Value', weight: 3 }, { id: 'risk', name: 'Risk', weight: 1 }], options: [{ id: 'launch', title: 'Launch' }], reversibility: 'reversible' as const, stakes: 'low' as const };
-  const scores = (launch: number, wait: number) => [{ option_id: 'launch', scores: { value: launch, risk: 5 } }, { option_id: 'status-quo', scores: { value: wait, risk: 5 } }];
+  const evidence = { value: ['optimizer:business_case'], risk: ['critical-validator:rk1'] };
+  const scores = (launch: number, wait: number) => [{ option_id: 'launch', scores: { value: launch, risk: 5 }, evidence }, { option_id: 'status-quo', scores: { value: wait, risk: 5 }, evidence }];
 
   it('chooses the path from reversibility and stakes, and always compares with doing nothing', async () => {
     const engine = new Engine(tmpDir());
@@ -291,8 +292,9 @@ describe('framing and follow-up', () => {
   it('R9: the quick path on an irreversible decision needs a human answer', async () => {
     const engine = new Engine(tmpDir());
     const s = await engine.start({ problem: 'Big', graph: 'quick', framing: { ...framing, reversibility: 'irreversible' } });
-    expect(s.open_gates.map((g) => g.id)).toEqual(['R9#1']);
+    expect(s.open_gates.map((g) => g.id)).toEqual(['R11#1', 'R9#1']);
     const run = engine.open(s.run_id);
+    run.respondToGate('R11#1', 'proceed', 'cli');
     run.respondToGate('R9#1', 'proceed', 'cli');
     expect(run.gates().filter((g) => g.status === 'open')).toHaveLength(0);
   });
@@ -301,6 +303,7 @@ describe('framing and follow-up', () => {
     const engine = new Engine(tmpDir());
     const { run_id } = await engine.start({ problem: 'Small', framing });
     const run = engine.open(run_id);
+    run.respondToGate('R11#1', 'proceed', 'cli');
     for (const e of [analytical(), critical(), optimizer()]) run.submit(e);
     expect((await run.synthesize(synthesis())).reasons.join(' ')).toMatch(/option_comparison is missing/);
     const decision = { statement: 'Launch', type: 'go', option_id: 'launch' };

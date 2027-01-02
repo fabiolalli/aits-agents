@@ -3,7 +3,7 @@
 ## Adaptive Intelligence Thinking System
 
 **Author**: Fabio Lalli
-**Version**: 3.2.0
+**Version**: 3.3.0
 **Origin**: Evolution of the Six Thinking Hats model (Edward de Bono, 1985), through the book *La mente adattiva. Pensare insieme alle macchine* (Fabio Lalli, Egea, 2025)
 
 ---
@@ -148,6 +148,14 @@ AITS is implemented in four layers.
 The Meta-Orchestrator plans the agents in waves from the playbook graph, submits every output to the engine, presents the gates to the human, and closes the decision only when the engine accepts the synthesis. The result is a decision-making framework that produces a multi-dimensional analysis, traceable and repeatable, with the human always in control, on whatever model they trust.
 
 ---
+
+## What's new in 3.3
+
+- **You confirm what the decision is judged on**: criteria, weights, options, reversibility and stakes, before any agent runs
+- **Empty analyses are sent back**: no facts and no gaps, no risks, no source of value
+- **"Do not proceed" stops the decision**, and so does a catastrophic risk that is rare; a red line or a "do not proceed" is passed only with a reason
+- **Context counts only when it is used**: an agent that raised the gate runs again with it
+- **Scores with their evidence**: each one cites an output, an answer of yours or the model's own judgment, and the confidence follows
 
 ## What's new in 3.2
 

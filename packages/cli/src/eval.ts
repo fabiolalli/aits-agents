@@ -96,6 +96,7 @@ export async function scoreCase(caseDir: string) {
       const engine = new Engine(tmp);
       const { run_id } = await engine.start({ problem: c.problem, graph: c.graph ?? 'full', mode: 'autonomous', framing: c.framing });
       const run = engine.open(run_id);
+      if (run.gates().some((g) => g.id === 'R11#1')) run.respondToGate('R11#1', 'proceed', 'cli', { justification: 'framing of the case file' });
       const files = fs.readdirSync(path.join(runsDir, label)).filter((f) => f.endsWith('.json')).sort();
       const envs = files.map((f) => extractEnvelope(fs.readFileSync(path.join(runsDir, label, f), 'utf8'))).filter(Boolean) as Record<string, unknown>[];
       const synth = envs.filter((e) => e.agent === 'meta-orchestrator').at(-1);
@@ -103,7 +104,7 @@ export async function scoreCase(caseDir: string) {
       for (const e of envs.filter((x) => x.agent !== 'meta-orchestrator')) if (run.submit(e).status === 'invalid') invalid++;
       const gates = run.gates().map((g) => g.rule);
       // Gates are answered "proceed" so that the replay can reach the synthesis.
-      for (const g of run.gates().filter((x) => x.status === 'open')) run.respondToGate(g.id, 'proceed', 'cli', { justification: 'eval replay' });
+      for (const g of run.gates().filter((x) => x.status === 'open')) run.respondToGate(g.id, 'proceed', 'cli', { justification: 'eval replay of a past decision' });
       const synthesis = synth ? await run.synthesize(synth, { asOf: c.decided_on ? new Date(c.decided_on).toISOString().slice(0, 10) : undefined }) : undefined;
 
       const risks = envs.filter((e) => e.agent === 'critical-validator').flatMap((e) => ((e.main_output as { risk_map?: { risk: string }[] }).risk_map ?? []).map((r) => r.risk));

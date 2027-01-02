@@ -16,7 +16,7 @@ export const DIRECTORY_NAME = 'aits-decisions';
  * automatically any update that changes the text of a plugin with commands, and then it takes an
  * appeal, so a release that touches only the engine must leave this folder exactly as it is.
  */
-export const DIRECTORY_VERSION = '3.1.0';
+export const DIRECTORY_VERSION = '3.3.0';
 
 const PATHS = `## Files of the method
 
@@ -27,17 +27,18 @@ const PROTOCOL = `## Protocol without the engine
 
 This edition contains no program. You apply the checks yourself, in writing, so that the human can see them. Write \`enforcement: instructions only\` at the top of the synthesis.
 
-1. **Start** — frame the decision, choose \`quick\` or \`full\` (irreversible, high stakes, or partly reversible with medium stakes means \`full\`), and add \`status-quo\` to the options. Create \`.aits/runs/<date>-<slug>.md\` with the problem, the framing and the plan taken from the graph. Never change the criteria or their weights after this point.
+1. **Start** — frame the decision, choose \`quick\` or \`full\` (irreversible, high stakes, or partly reversible with medium stakes means \`full\`), and add \`status-quo\` to the options. Show the human criteria with their weights, options, reversibility and stakes, and wait for their yes before running any agent (rule R11). Then create \`.aits/runs/<date>-<slug>.md\` with the problem, the framing, the human's words and the plan taken from the graph. Never change the criteria or their weights after this point: a correction means starting again.
 2. **Execute by waves** — agents in the same wave have no dependency on each other: invoke them in parallel. Agents with \`required_by\` run only when that rule asks for them.
 3. **Check every output** before using it, and append the result to the run file:
    - required fields present, enumerated values among those listed; if not, ask the agent once more with the exact errors
    - \`severity\` equals probability × impact; 5 or more is medium, 10 or more high, 15 or more critical; the overall level is not below the worst single risk
    - probabilities of alternative scenarios sum to at most 1; expected values follow from them
-   - rules R1 to R9, one by one, on the corrected figures. When a figure was wrong, record both the declared and the corrected one
-4. **Independent runs** — run Critical-Validator, Predictive-Strategic and Foresight three times when the decision is irreversible or high-stakes, once otherwise. Take the median of the numbers and list every position held by a minority. Runs never see each other.
-5. **Gates** — stop, say which rule fired and why, and wait for the human. Record their words. You never answer for them. One answer covers the same gap when another agent reports it again.
-6. **Synthesis** — not before every gate is answered, every required agent has run or was skipped by the human, every option is scored on the criteria, and \`follow_up\` has an owner, a future date and a tripwire. Compute the weighted totals in the open.
-7. **Confidence** — the lowest among the agents that matter. At most medium when every agent ran on one model family, when the human overrode a rule, or when the decision was not framed at the start.
+   - something in it: a fact or a gap from Analytical, and a source for every fact marked high; at least one risk from Critical-Validator; a value driver or a net value from Optimizer. If not, ask the agent once more
+   - rules R1 to R12, one by one, on the corrected figures. When a figure was wrong, record both the declared and the corrected one
+4. **Independent runs** — run Critical-Validator, Predictive-Strategic and Foresight three times when the decision is irreversible or high-stakes, once otherwise. Take the median of the numbers and list every position held by a minority. Runs never see each other, and a copy is not a second run.
+5. **Gates** — stop, say which rule fired and why, and wait for the human. Record their words. You never answer for them. R6 and R10 do not accept a plain yes: ask for the reason. When the human adds context, run again an agent that raised the gate, with that context. One answer covers the same gap when another agent reports it again.
+6. **Synthesis** — not before every gate is answered, every required agent has run or was skipped by the human, every option is scored on the criteria with its \`evidence\`, each reference exists in an output you have recorded, and \`follow_up\` has an owner, a future date and a tripwire. Compute the weighted totals in the open.
+7. **Confidence** — the lowest among the agents that matter. At most medium when every agent ran on one model family, when the human overrode a rule, when fewer independent runs than planned were made, when less than half of the weight of the chosen option rests on outputs, or when the human did not confirm the framing before the analysis. Low when the scores of the chosen option are all \`judgment\`.
 `;
 
 const MEMORY = `## Who does what in this edition
@@ -137,7 +138,7 @@ Example: \`/${DIRECTORY_NAME}:full Should we move customer support to an AI agen
 
 ## What you get
 
-- Criteria and weights fixed before the options are assessed, with "do nothing" always among them
+- Criteria and weights confirmed by you before the options are assessed, with "do nothing" always among them
 - A risk map, scenarios with probabilities, and disagreements between agents kept in view
 - A decision with an owner, a review date and the signals that should make you stop or reopen it
 

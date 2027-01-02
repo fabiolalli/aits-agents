@@ -6,7 +6,29 @@ All notable changes to the AITS repository are documented here.
 
 ## [Unreleased]
 
+## [3.3.0] — 2027-01-02
+
+The engine looks at the substance of a decision, as far as a program can. Runs started with an earlier version continue, and are not asked to confirm their framing halfway.
+
+### Added
+
+- **R11**: the human confirms criteria, weights, options, reversibility and stakes before any agent runs. The framing never changes inside a run. Confirmed after the first output, it caps the confidence at medium.
+- **R10**: a `do_not_proceed` from Critical-Validator opens a blocking gate, whatever Optimizer says.
+- **R12**: a risk or premortem with impact 5 and probability 1 opens a blocking gate. Its severity, 5 out of 25, kept it under R3.
+- **Reasons**: R6 and R10 are passed only with a reason in the human's words. What the model writes in `justification` next to a relayed answer does not count.
+- **Evidence of the scores**: with a framing, every score in `option_comparison` cites `<agent>:<id or section>`, `human:<gate id>` or `judgment`. References that are in no accepted output are refused. Below half of the weight of the chosen option the confidence is at most medium, at zero it is low. The report lists the evidence of the chosen option.
+- `runs` in a playbook graph. `quick` asks for one run of each agent, by choice and no longer by omission.
+
 ### Changed
+
+- **Outputs with nothing in them are invalid**: no fact and no gap, a fact of high confidence without a source, no risk and no premortem, a business case without value drivers or net value, no stakeholder, no feedback loop and no leverage point, no option tested against a scenario. They count for R7.
+- **`provide_context`** needs the context itself, and an agent that raised the gate has to produce a new output before the synthesis.
+- **Independent runs** are counted by content: a copy is not a second run. Fewer than the graph asks for cap the confidence at medium.
+- **Relayed answers** that read as a refusal cannot be recorded as `proceed` or `override`.
+- **Decision type and option**: `go` or `conditional_go` with `status-quo` is refused.
+- **Directory edition 3.3.0**: same method, as instructions.
+
+## Repository, 2027-01-02
 
 - **Directory edition**: it has its own version and stays at 3.1.0, because the 3.2.0 fixes concern the engine, which that edition does not contain.
 

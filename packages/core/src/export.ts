@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import type { OptionScore } from './framing.ts';
 import type { Run } from './run.ts';
 import { headFile, type LogEntry } from './log.ts';
 import { ENGINE_VERSION } from './run.ts';
@@ -109,7 +110,7 @@ export function markdownReport(run: Run, publicKeys: Record<string, string> = {}
   const entries = run.entries();
   const verification = run.verify(publicKeys);
   const synth = entries.find((e) => e.type === 'synthesis_accepted')?.data as
-    | { envelope: { main_output: { decision?: { statement?: string; type?: string; conditions?: string[]; option_id?: string; why_not_top?: string }; integrated_synthesis?: string; follow_up?: { owner: string; review_date: string; tripwires: { signal: string; threshold: string; action: string }[] } } }; engine_confidence: string; declared_confidence: string; caps: string[]; option_totals?: { option_id: string; total: number }[] }
+    | { envelope: { main_output: { decision?: { statement?: string; type?: string; conditions?: string[]; option_id?: string; why_not_top?: string }; integrated_synthesis?: string; option_comparison?: OptionScore[]; follow_up?: { owner: string; review_date: string; tripwires: { signal: string; threshold: string; action: string }[] } } }; engine_confidence: string; declared_confidence: string; caps: string[]; option_totals?: { option_id: string; total: number }[] }
     | undefined;
   const acks = run.acks();
   const lines: string[] = [];
@@ -133,6 +134,12 @@ export function markdownReport(run: Run, publicKeys: Record<string, string> = {}
       for (const t of synth.option_totals) lines.push(`| ${framing.options.find((o) => o.id === t.option_id)?.title ?? t.option_id}${t.option_id === synth.envelope.main_output.decision?.option_id ? ' (chosen)' : ''} | ${t.total} |`);
       if (synth.envelope.main_output.decision?.why_not_top) lines.push('', `Why not the highest total: ${synth.envelope.main_output.decision.why_not_top}`);
       lines.push('');
+      const chosen = synth.envelope.main_output.option_comparison?.find((o) => o.option_id === synth.envelope.main_output.decision?.option_id);
+      if (chosen?.evidence) {
+        lines.push('What the chosen option rests on, as cited by the orchestrator. The engine checked that each item exists, not that it supports the score.', '', '| Criterion | Score | Evidence |', '| --- | --- | --- |');
+        for (const c of framing.criteria) lines.push(`| ${c.name} | ${chosen.scores[c.id]} | ${(chosen.evidence[c.id] ?? []).join(', ')} |`);
+        lines.push('');
+      }
     }
     const follow = synth.envelope.main_output.follow_up;
     if (follow) {

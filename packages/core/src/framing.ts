@@ -51,9 +51,17 @@ export function recommendedGraph(f: Framing): 'quick' | 'full' {
   return needsDepth(f) || (f.reversibility === 'partial' && f.stakes === 'medium') ? 'full' : 'quick';
 }
 
+/** The framing in one line, for the human who has to confirm it. */
+export function describeFraming(f: Framing): string {
+  const criteria = f.criteria.map((c) => `${c.name} ${Math.round(c.weight * 100)}%`).join(', ');
+  return `Criteria: ${criteria}. Options: ${f.options.map((o) => o.title).join('; ')}. Reversibility: ${f.reversibility}. Stakes: ${f.stakes}.`;
+}
+
 export interface OptionScore {
   option_id: string;
   scores: Record<string, number>;
+  /** For each criterion, what the score rests on: `<agent>:<id or section>`, `human:<gate id>` or `judgment`. */
+  evidence?: Record<string, string[]>;
   total?: number;
 }
 

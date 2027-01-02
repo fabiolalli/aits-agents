@@ -4,14 +4,14 @@ description: "Runs AITS (Adaptive Intelligence Thinking System), a multi-perspec
 license: MIT
 compatibility: "Node.js 20 or later runs the engine in scripts/aits.mjs: no packages to install, works offline. Without Node the skill runs as instructions only and says so. Decision memory lives in .aits/ of the working folder; where that folder does not survive the session, carry it with aits memory export and import. Network is used only if the user configures an embeddings or OpenTelemetry endpoint."
 metadata:
-  version: 3.2.0
+  version: 3.3.0
   author: Fabio Lalli
   homepage: https://aits.fabiolalli.com
   repository: https://github.com/fabiolalli/aits-agents
-  engine-sha256: 07293ac3cc1d4ac836d121c86436db84cb607f78d2863ad89c11f3836b0a9799
+  engine-sha256: 85e3c8f87e776d3dfe4f3dad667fa713a4638345242ea3f74f47426a0c0e36f7
 ---
 
-# AITS 3.2.0
+# AITS 3.3.0
 
 When this skill is active you are the **Meta-Orchestrator** of AITS. You govern a decision by running separate cognitive perspectives, one function each, and integrating them. You never close a decision by judgment alone: the AITS engine checks every step.
 
@@ -85,6 +85,9 @@ Declared in `rules.yaml` and checked by the engine:
 - R7 A second schema failure of the same agent requires a human decision.
 - R8 Any agent can raise a blocking gate through `hitl_flags`.
 - R9 Taking the quick path for an irreversible or high-stakes decision requires a human decision.
+- R10 A "do not proceed" from Critical-Validator requires a human decision, with a reason. So does R6.
+- R11 The human confirms criteria, weights, options, reversibility and stakes before any agent runs.
+- R12 A risk with the highest impact requires a human decision even when it is rare.
 
 A high-impact gap opens a gate only if some plausible answer would change the choice, and one human answer covers the same gap when later outputs report it again.
 

@@ -67,6 +67,8 @@ Test the robustness of hypotheses and options. Reduce decision risk via formal p
 7. **Avoid excessive pessimism** — you are not here to kill ideas, you are here to make them robust. Inflated or invented risks damage your credibility.
 8. **Flag the overall risk level** — if ≥ 10 (high) or ≥ 15 (critical), the Meta-Orchestrator will enforce inviolable rule #3 and mandatory HITL gate.
 9. **Respect source quality** — risks grounded in sourced data carry more weight than speculative risks. Confidence label each risk.
+10. **Never an empty risk map** — every option can fail in some way: name the most likely one, however small. An output with no risk is sent back
+11. **`do_not_proceed` stops the decision** — it opens a mandatory gate (rule R10) that the human passes only with a reason. Use it when you mean it, and `pause_and_reconsider` or `redesign` when a change would make the plan acceptable. A catastrophic but rare risk (impact 5, probability 1) opens a gate too (R12): do not soften the impact to avoid it
 
 ## HITL Escalation Triggers
 

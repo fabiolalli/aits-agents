@@ -17,7 +17,7 @@ Example: `/aits-decisions:full Should we move customer support to an AI agent?`
 
 ## What you get
 
-- Criteria and weights fixed before the options are assessed, with "do nothing" always among them
+- Criteria and weights confirmed by you before the options are assessed, with "do nothing" always among them
 - A risk map, scenarios with probabilities, and disagreements between agents kept in view
 - A decision with an owner, a review date and the signals that should make you stop or reopen it
 

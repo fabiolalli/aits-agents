@@ -6,6 +6,10 @@ All notable changes to the AITS repository are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Directory edition**: it has its own version and stays at 3.1.0, because the 3.2.0 fixes concern the engine, which that edition does not contain.
+
 ## [3.2.0] — 2027-01-02
 
 The decision log holds when agents finish together, when the process dies and when someone cuts it. Every fix comes from an attack on 3.1.0, kept as a test.

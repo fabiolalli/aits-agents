@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
-import { ENGINE_VERSION, getSpec, parseFrontmatter } from '@fabiolalli/aits-core';
+import { getSpec, parseFrontmatter } from '@fabiolalli/aits-core';
 import { envelopeText } from './build.ts';
 
 /**
@@ -11,6 +11,12 @@ import { envelopeText } from './build.ts';
  * promise is left behind, so this edition cannot drift into claiming what it does not do.
  */
 export const DIRECTORY_NAME = 'aits-decisions';
+/**
+ * This edition has a version of its own: it changes only when its text does. The directory refuses
+ * automatically any update that changes the text of a plugin with commands, and then it takes an
+ * appeal, so a release that touches only the engine must leave this folder exactly as it is.
+ */
+export const DIRECTORY_VERSION = '3.1.0';
 
 const PATHS = `## Files of the method
 
@@ -87,6 +93,8 @@ const WORDING: [RegExp, string][] = [
   [/is built into the engine:/g, 'is applied by the orchestrator:'],
   [/feeds the engine confidence of the synthesis/g, 'feeds the confidence of the synthesis'],
   [/Figures the engine recomputes instead of trusting/g, 'Figures to recompute instead of trusting'],
+  // Forecasts are not scored here: the setting would describe something this edition does not do.
+  [/  # Distinct decisions they must come from[^\n]*\n  min_decisions_for_adjustment: \d+\n/g, ''],
   [/the engine aggregates the runs/g, 'the orchestrator aggregates the runs'],
   [/the engine marks the run as monoculture and caps confidence/g, 'the run is a monoculture and confidence is capped'],
   [/before the engine adjusts confidence/g, 'before past accuracy adjusts confidence'],
@@ -141,7 +149,7 @@ This plugin is made of text files only: no hooks, no server, no scripts. It writ
 
 The rules are instructions followed by the model, not a program that enforces them. If you need enforcement, a tamper-evident log and measured calibration, use the edition with the deterministic engine from the [project repository](https://github.com/fabiolalli/aits-agents). AITS supports a decision and does not replace legal, financial or medical advice.
 
-[AITS Decisions in Claude](https://claude.ai/customize/plugins/id/62a90706-e446-46c8-be21-4f48530ed970%40anthropic-plugin-directory?via=directory). Website: [aits.fabiolalli.com](https://aits.fabiolalli.com). [Privacy](${FOLDER_URL}/PRIVACY.md). License: MIT.
+Website: [aits.fabiolalli.com](https://aits.fabiolalli.com). [Privacy](${FOLDER_URL}/PRIVACY.md). License: MIT.
 `;
 
 const PRIVACY = `# Privacy of the AITS Decisions plugin
@@ -213,7 +221,7 @@ export function buildDirectory(outRoot: string, assets: { license?: string; icon
       {
         name: DIRECTORY_NAME,
         displayName: 'AITS Decisions',
-        version: ENGINE_VERSION,
+        version: DIRECTORY_VERSION,
         description: 'Eleven agents look at a complex decision from separate angles (facts, people, risks, value, options, ethics, scenarios), stop at the points only you can settle, and close with a choice, an owner and a review date.',
         author: { name: 'Fabio Lalli', url: 'https://github.com/fabiolalli' },
         homepage: 'https://aits.fabiolalli.com',

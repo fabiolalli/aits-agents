@@ -8,7 +8,7 @@ metadata:
   author: Fabio Lalli
   homepage: https://aits.fabiolalli.com
   repository: https://github.com/fabiolalli/aits-agents
-  engine-sha256: 840dce5c5787d5bd3a7e560cc8566f4b4cfb98ba4841a397c18f218e760b3de8
+  engine-sha256: 07293ac3cc1d4ac836d121c86436db84cb607f78d2863ad89c11f3836b0a9799
 ---
 
 # AITS 3.2.0
